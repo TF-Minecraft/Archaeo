@@ -1,22 +1,21 @@
 package net.tfminecraft.archaeo.establish;
 
+import net.tfminecraft.archaeo.Texts;
+import net.kyori.adventure.text.Component;
 import net.tfminecraft.archaeo.model.Site;
 import net.tfminecraft.archaeo.model.SiteRole;
 import net.tfminecraft.archaeo.model.WorkerRecord;
 import org.bukkit.Bukkit;
-import org.bukkit.ChatColor;
 import org.bukkit.Material;
 import org.bukkit.OfflinePlayer;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.Inventory;
 import org.bukkit.inventory.InventoryHolder;
 import org.bukkit.inventory.ItemStack;
-import org.bukkit.inventory.meta.ItemMeta;
 import org.bukkit.inventory.meta.SkullMeta;
 
 import java.time.Duration;
 import java.time.Instant;
-import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 
@@ -85,8 +84,8 @@ public final class CampWorkerBoard implements InventoryHolder {
     public void open(Player player, Site site) {
         String name = CampNames.of(player, member);
         // Player names and the short-id fallback both fit the 32-character title limit.
-        inventory = Bukkit.createInventory(this, 27, name);
-        ItemStack filler = named(Material.GRAY_STAINED_GLASS_PANE, " ");
+        inventory = Bukkit.createInventory(this, 27, Texts.menuTitle("worker-menu.title", "player", name));
+        ItemStack filler = Texts.filler();
         for (int slot = 0; slot < 27; slot++) {
             inventory.setItem(slot, filler);
         }
@@ -97,20 +96,13 @@ public final class CampWorkerBoard implements InventoryHolder {
         inventory.setItem(SLOT_WORK, workItem(record));
         inventory.setItem(SLOT_FINDS, findsItem(record));
         inventory.setItem(SLOT_ROLE, roleCard(role, lead));
-        inventory.setItem(SLOT_BACK, named(
-                Material.BARRIER,
-                ChatColor.WHITE + "Back",
-                ChatColor.GRAY + "Return to the staff list."));
+        inventory.setItem(SLOT_BACK, Texts.button(Material.BARRIER, "back", "worker-menu.back"));
         if (director && !lead) {
             List<SiteRole> options = SiteRole.assignable();
             for (int i = 0; i < options.size(); i++) {
                 inventory.setItem(roleSlot(i, options.size()), roleItem(options.get(i), role));
             }
-            inventory.setItem(SLOT_REMOVE, named(
-                    Material.IRON_DOOR,
-                    ChatColor.RED + "Remove from the excavation",
-                    ChatColor.GRAY + "They lose access to the cut.",
-                    ChatColor.DARK_GRAY + "Their record stays in the dossier."));
+            inventory.setItem(SLOT_REMOVE, Texts.icon(Material.IRON_DOOR, Texts.lines("worker-menu.remove")));
         }
         net.tfminecraft.archaeo.ownership.CharacterActors.open(player, inventory);
     }
@@ -153,16 +145,10 @@ public final class CampWorkerBoard implements InventoryHolder {
         SkullMeta meta = (SkullMeta) stack.getItemMeta();
         OfflinePlayer owner = Bukkit.getOfflinePlayer(net.tfminecraft.tlibs.character.Characters.info(member).map(info->info.ref().ownerId()).orElse(member));
         meta.setOwningPlayer(owner);
-        meta.setDisplayName(ChatColor.WHITE + name);
-        List<String> lore = new ArrayList<>();
-        lore.add(ChatColor.GRAY + "Role: " + roleColor(role) + role.displayName());
-        lore.add(ChatColor.GRAY + "On the staff since: " + ChatColor.WHITE
-                + (record == null ? "—" : ago(record.getJoinedAt())));
-        lore.add(ChatColor.GRAY + "Last worked: " + ChatColor.WHITE
-                + (record == null ? "never" : ago(record.getLastActiveAt())));
-        meta.setLore(lore);
         stack.setItemMeta(meta);
-        return stack;
+        return Texts.icon(stack, Texts.lines("worker-menu.head", "player", name, "role", Texts.role(role),
+                "joined", record == null ? Texts.word("worker-menu.time.unknown") : ago(record.getJoinedAt()),
+                "active", record == null ? Texts.word("worker-menu.time.never") : ago(record.getLastActiveAt())));
     }
 
     /**
@@ -172,14 +158,12 @@ public final class CampWorkerBoard implements InventoryHolder {
     private static ItemStack workItem(WorkerRecord record) {
         int blocks = record == null ? 0 : record.getBlocksRemoved();
         int brushed = record == null ? 0 : record.getCellsBrushed();
-        List<String> lore = new ArrayList<>();
-        lore.add(ChatColor.GRAY + "Spoil removed: " + ChatColor.WHITE + blocks + ChatColor.GRAY + " blocks");
-        lore.add(ChatColor.GRAY + "Cubes brushed: " + ChatColor.WHITE + brushed);
+        List<Component> lines = Texts.lines("worker-menu.work", "blocks", blocks, "cubes", brushed);
         if (blocks == 0 && brushed == 0) {
-            lore.add("");
-            lore.add(ChatColor.DARK_GRAY + "Has not worked the cut yet.");
+            lines.add(Component.empty());
+            lines.addAll(Texts.lines("worker-menu.no-work"));
         }
-        return named(Material.COARSE_DIRT, ChatColor.GOLD + "Field work", lore.toArray(String[]::new));
+        return Texts.icon(Material.COARSE_DIRT, lines);
     }
 
     /**
@@ -193,13 +177,11 @@ public final class CampWorkerBoard implements InventoryHolder {
         int recovered = record == null ? 0 : record.getFindsRecovered();
         int damaged = record == null ? 0 : record.getFindsDamaged();
         int lost = record == null ? 0 : record.getFindsLost();
-        List<String> lore = new ArrayList<>();
-        lore.add(ChatColor.GRAY + "Recovered: " + ChatColor.WHITE + recovered);
-        lore.add(ChatColor.GRAY + "Chipped while digging: " + ChatColor.WHITE + damaged);
-        lore.add(ChatColor.GRAY + "Destroyed: " + ChatColor.WHITE + lost);
-        lore.add("");
-        lore.add(ChatColor.DARK_GRAY + careLine(recovered, damaged, lost));
-        return named(Material.DECORATED_POT, ChatColor.GOLD + "Finds", lore.toArray(String[]::new));
+        List<Component> lines = Texts.lines("worker-menu.finds",
+                "recovered", recovered, "damaged", damaged, "lost", lost);
+        lines.add(Component.empty());
+        lines.addAll(Texts.lines(careKey(recovered, damaged, lost)));
+        return Texts.icon(Material.DECORATED_POT, lines);
     }
 
     /**
@@ -208,18 +190,14 @@ public final class CampWorkerBoard implements InventoryHolder {
      * @return what the role lets them do
      */
     private ItemStack roleCard(SiteRole role, boolean lead) {
-        List<String> lore = new ArrayList<>();
-        lore.add(roleColor(role) + role.displayName());
-        lore.add(ChatColor.GRAY + role.duty());
-        lore.add("");
+        List<Component> lines = Texts.lines("worker-menu.role", "role", Texts.role(role), "duty", Texts.duty(role));
+        lines.add(Component.empty());
         if (lead) {
-            lore.add(ChatColor.DARK_GRAY + "The director cannot be reassigned or removed.");
-        } else if (director) {
-            lore.add(ChatColor.DARK_GRAY + "Pick a role below.");
+            lines.addAll(Texts.lines("worker-menu.role-fixed"));
         } else {
-            lore.add(ChatColor.DARK_GRAY + "Only the director may change this.");
+            lines.addAll(Texts.lines(director ? "worker-menu.role-pick" : "worker-menu.role-locked"));
         }
-        return named(Material.PAPER, ChatColor.WHITE + "Role", lore.toArray(String[]::new));
+        return Texts.icon(Material.PAPER, lines);
     }
 
     /**
@@ -228,14 +206,12 @@ public final class CampWorkerBoard implements InventoryHolder {
      * @return role button
      */
     private static ItemStack roleItem(SiteRole option, SiteRole current) {
-        boolean active = option == current;
-        String name = (active ? ChatColor.GOLD : ChatColor.WHITE) + option.displayName();
-        return named(
-                roleIcon(option),
-                name,
-                true,
-                ChatColor.GRAY + option.duty(),
-                active ? ChatColor.DARK_GRAY + "Current role." : ChatColor.DARK_GRAY + "Click to assign.");
+        ItemStack stack = Texts.icon(roleIcon(option), Texts.lines(
+                option == current ? "worker-menu.role-current" : "worker-menu.role-option",
+                "role", Texts.role(option), "duty", Texts.duty(option)));
+        // The glint marks an action, not a read-only card.
+        stack.editMeta(meta -> meta.setEnchantmentGlintOverride(true));
+        return stack;
     }
 
     /**
@@ -251,39 +227,27 @@ public final class CampWorkerBoard implements InventoryHolder {
     }
 
     /**
-     * @param role current role
-     * @return colour used for that role wherever it is named
-     */
-    private static ChatColor roleColor(SiteRole role) {
-        return switch (role) {
-            case DIRECTOR -> ChatColor.GOLD;
-            case ARCHAEOLOGIST -> ChatColor.AQUA;
-            case EXCAVATOR -> ChatColor.WHITE;
-        };
-    }
-
-    /**
      * A verdict the director can read at a glance, so the numbers do not have to be compared by eye.
      *
      * @param recovered pieces lifted
      * @param damaged pieces chipped
      * @param lost pieces destroyed
-     * @return one-line judgement of this person's hands
+     * @return message key of a one-line judgement of this person's hands
      */
-    private static String careLine(int recovered, int damaged, int lost) {
+    private static String careKey(int recovered, int damaged, int lost) {
         if (recovered == 0 && damaged == 0 && lost == 0) {
-            return "No piece has passed through their hands.";
+            return "worker-menu.care.none";
         }
         if (lost > 0) {
-            return "Has taken pieces past saving.";
+            return "worker-menu.care.lost";
         }
         if (damaged > recovered) {
-            return "Breaks more than they bring out.";
+            return "worker-menu.care.rough";
         }
         if (damaged == 0) {
-            return "Has not hurt a single piece.";
+            return "worker-menu.care.clean";
         }
-        return "Steady hands, with the odd chip.";
+        return "worker-menu.care.steady";
     }
 
     /**
@@ -295,52 +259,21 @@ public final class CampWorkerBoard implements InventoryHolder {
      */
     private static String ago(Instant moment) {
         if (moment == null) {
-            return "—";
+            return Texts.word("worker-menu.time.unknown");
         }
         Duration elapsed = Duration.between(moment, Instant.now());
         long days = elapsed.toDays();
         if (days >= 2) {
-            return days + " days ago";
+            return Texts.word("worker-menu.time.days", "count", days);
         }
         long hours = elapsed.toHours();
         if (hours >= 2) {
-            return hours + " hours ago";
+            return Texts.word("worker-menu.time.hours", "count", hours);
         }
         long minutes = elapsed.toMinutes();
         if (minutes >= 2) {
-            return minutes + " minutes ago";
+            return Texts.word("worker-menu.time.minutes", "count", minutes);
         }
-        return "just now";
-    }
-
-    /**
-     * @param material icon
-     * @param name display name
-     * @param lore extra lines
-     * @return stack
-     */
-    private static ItemStack named(Material material, String name, String... lore) {
-        return named(material, name, false, lore);
-    }
-
-    /**
-     * @param material icon
-     * @param name display name
-     * @param glint whether this is an action, not a read-only card
-     * @param lore extra lines
-     * @return stack
-     */
-    private static ItemStack named(Material material, String name, boolean glint, String... lore) {
-        ItemStack stack = new ItemStack(material);
-        ItemMeta meta = stack.getItemMeta();
-        meta.setDisplayName(name);
-        if (lore.length > 0) {
-            meta.setLore(List.of(lore));
-        }
-        if (glint) {
-            meta.setEnchantmentGlintOverride(true);
-        }
-        stack.setItemMeta(meta);
-        return stack;
+        return Texts.word("worker-menu.time.now");
     }
 }

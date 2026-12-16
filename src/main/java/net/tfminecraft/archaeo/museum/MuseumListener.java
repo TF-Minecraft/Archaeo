@@ -1,5 +1,6 @@
 package net.tfminecraft.archaeo.museum;
 
+import net.tfminecraft.archaeo.Texts;
 import net.tfminecraft.archaeo.config.CatalogRegistry;
 import net.tfminecraft.archaeo.establish.CampFindBoard;
 import net.tfminecraft.archaeo.item.ItemMatcher;
@@ -283,12 +284,12 @@ public final class MuseumListener implements Listener {
         UUID findId = recovered.findIdOf(stack);
         Site site = siteId == null ? null : sites.findById(siteId).orElse(null);
         if (site == null || !site.mayConsult()) {
-            player.sendMessage("That excavation record is missing.");
+            Texts.error(player, "general.record-missing");
             return;
         }
         BuriedFind find = site.findById(findId).orElse(null);
         if (find == null) {
-            player.sendMessage("That excavation record is missing.");
+            Texts.error(player, "general.record-missing");
             return;
         }
         new CampFindBoard(site.getId(), find.getId(), catalogs, true).open(player, site);

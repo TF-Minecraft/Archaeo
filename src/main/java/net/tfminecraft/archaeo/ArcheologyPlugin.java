@@ -71,6 +71,7 @@ public class ArcheologyPlugin extends JavaPlugin {
      */
     @Override
     public void onEnable() {
+        Texts.load(this);
         catalogs = new CatalogRegistry(this);
         catalogs.load();
         sites = new SiteRepository(this);

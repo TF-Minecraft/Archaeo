@@ -3,6 +3,7 @@ package net.tfminecraft.archaeo.sketch;
 import static org.junit.Assert.*;
 import static org.mockito.Mockito.*;
 
+import net.tfminecraft.archaeo.Said;
 import java.io.File;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -31,6 +32,7 @@ import org.mockbukkit.mockbukkit.ServerMock;
 import org.mockbukkit.mockbukkit.entity.PlayerMock;
 
 public class SketchServiceTest {
+    @org.junit.Rule public final Said said = new Said();
     private ServerMock server;
     private JavaPlugin plugin;
     private PlayerMock player;
@@ -54,7 +56,7 @@ public class SketchServiceTest {
             if (call.getMethod().getName().equals("createInventory") && call.getArguments().length == 3
                     && call.getArgument(1) instanceof InventoryType type
                     && (type == InventoryType.FURNACE || type == InventoryType.BREWING)) {
-                return server.createInventory(call.getArgument(0), 9, (String) call.getArgument(2));
+                return server.createInventory(call.getArgument(0), 9, (net.kyori.adventure.text.Component) call.getArgument(2));
             }
             return call.callRealMethod();
         });
@@ -1150,7 +1152,7 @@ public class SketchServiceTest {
         });
         return lines;
     }
-    private List<String> messages() { List<String> lines = new ArrayList<>(); String message; while ((message = player.nextMessage()) != null) lines.add(ChatColor.stripColor(message)); return lines; }
+    private List<String> messages() { return Said.lines(player); }
 
     @Test public void outgoingNoncurrentSketchSavesOriginalMapAndLateEndCannotStopNewEditor(){
         var a=new net.tfminecraft.tlibs.character.CharacterRef(player.getUniqueId(),UUID.randomUUID());var b=new net.tfminecraft.tlibs.character.CharacterRef(player.getUniqueId(),UUID.randomUUID());var first=new net.tfminecraft.tlibs.character.CharacterSession(a,1);var second=new net.tfminecraft.tlibs.character.CharacterSession(b,2);net.tfminecraft.archaeo.CharacterTestSupport.sessions.put(player.getUniqueId(),first);net.tfminecraft.archaeo.ownership.CharacterWork.start(plugin);ItemStack original=startDrawing();service.session(player).paint();net.tfminecraft.archaeo.CharacterTestSupport.sessions.put(player.getUniqueId(),second);server.getPluginManager().callEvent(new net.tfminecraft.tlibs.character.CharacterSessionEndEvent(player,first,net.tfminecraft.tlibs.character.CharacterSessionEndEvent.Reason.SWITCH));assertTrue(SketchSheet.fromBytes(cells(player.getInventory().getItemInMainHand())).hasInk());assertFalse(service.editing(player));ItemStack next=startDrawing();assertTrue(service.editing(player));server.getPluginManager().callEvent(new net.tfminecraft.tlibs.character.CharacterSessionEndEvent(player,first,net.tfminecraft.tlibs.character.CharacterSessionEndEvent.Reason.QUIT));assertTrue(service.editing(player));assertFalse(SketchSheet.fromBytes(cells(next)).hasInk());

@@ -1,5 +1,6 @@
 package net.tfminecraft.archaeo.excavation;
 
+import net.tfminecraft.archaeo.Texts;
 import net.tfminecraft.archaeo.model.BlockCell;
 import net.tfminecraft.archaeo.model.BuriedFind;
 import net.tfminecraft.archaeo.model.Site;
@@ -300,6 +301,6 @@ public class PrismListener implements Listener {
             return;
         }
         lastWarn.put(player.getUniqueId(), now);
-        player.sendMessage("Use an excavation tool.");
+        Texts.denied(player, "dig.wrong-tool");
     }
 }

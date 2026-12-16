@@ -1,5 +1,6 @@
 package net.tfminecraft.archaeo.establish;
 
+import net.tfminecraft.archaeo.Said;
 import net.tfminecraft.archaeo.model.*;
 import net.tfminecraft.archaeo.site.SiteClosure;
 import net.tfminecraft.archaeo.site.SiteRepository;
@@ -21,6 +22,7 @@ import static org.junit.Assert.*;
 import static org.mockito.Mockito.*;
 
 public class CampClosureTest {
+    @org.junit.Rule public final Said said = new Said();
     private ServerMock server;
     private WorldMock world;
     private PlayerMock director;
@@ -54,7 +56,7 @@ public class CampClosureTest {
         ItemStack book = director.getInventory().getItem(0);
         assertTrue(closure.archiveBook().isArchive(book));
         assertEquals(site.getId(), closure.archiveBook().siteIdOf(book));
-        assertTrue(director.nextMessage().contains("Closed River camp"));
+        assertTrue(Said.next(director).contains("Closed River camp"));
         assertFalse(closure.close(director, site));
         assertEquals(1, book.getAmount());
         sites.loadAll();
@@ -82,8 +84,8 @@ public class CampClosureTest {
             overflow.put(0, call.getArgument(0)); return overflow;
         }).when(fullStorage).addItem(any(ItemStack.class));
         assertTrue(closure.close(receiver, site));
-        assertTrue(staff.nextMessage().contains("0% complete"));
-        assertTrue(director.nextMessage().contains("was closed"));
+        assertTrue(Said.next(receiver).contains("0% complete"));
+        assertTrue(Said.next(director).contains("was closed"));
         assertTrue(staff.getWorld().getEntities().stream().filter(Item.class::isInstance).map(Item.class::cast)
                 .anyMatch(item -> closure.archiveBook().isArchive(item.getItemStack())));
     }
@@ -106,8 +108,8 @@ public class CampClosureTest {
         site.setCampX(null); site.setCampY(null); site.setCampZ(null); net.tfminecraft.archaeo.CharacterTestSupport.setDirector(site, null); // A dossier saved before camp origins and directors were recorded.
         var console = spy(server.getConsoleSender());
         assertTrue(closure.close(console, site)); assertEquals(SiteStatus.CLOSED, site.getStatus());
-        verify(console).sendMessage("No field book could be given from console.");
-        assertTrue(world.getEntities().stream().noneMatch(Item.class::isInstance)); assertNull(director.nextMessage());
+        Said.once(console, "No field book could be given from console.");
+        assertTrue(world.getEntities().stream().noneMatch(Item.class::isInstance)); assertNull(Said.next(director));
         sites.loadAll(); assertEquals(SiteStatus.CLOSED, sites.findById(site.getId()).orElseThrow().getStatus());
     }
 
@@ -130,12 +132,12 @@ public class CampClosureTest {
         assertTrue(SiteClosure.settle(sites, site));
         assertEquals(SiteStatus.EXHAUSTED, site.getStatus());
         for (PlayerMock recipient : new PlayerMock[]{director, nearby, worker}) {
-            assertTrue(recipient.nextMessage().contains("is exhausted"));
-            assertNull(recipient.nextMessage());
+            assertTrue(Said.next(recipient).contains("is exhausted"));
+            assertNull(Said.next(recipient));
         }
-        assertNull(distant.nextMessage());
+        assertNull(Said.next(distant));
         assertFalse(SiteClosure.settle(sites, site));
-        assertNull(director.nextMessage());
+        assertNull(Said.next(director));
         sites.loadAll();
         assertEquals(SiteStatus.EXHAUSTED, sites.findById(site.getId()).orElseThrow().getStatus());
     }

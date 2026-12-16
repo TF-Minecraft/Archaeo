@@ -3,7 +3,6 @@ package net.tfminecraft.archaeo.config;
 import org.bukkit.Material;
 
 import java.util.List;
-import java.util.Locale;
 
 /**
  * One entry from {@code materials.yml}: field-trace label, burial survival, and cabinet wipe look.
@@ -26,21 +25,6 @@ public record FindMaterial(
      */
     public String firstStepVerb() {
         return "clean";
-    }
-
-    /**
-     * @return present-tense HUD verb
-     */
-    public String firstStepGerund() {
-        return "Cleaning";
-    }
-
-    /**
-     * @return short completion line after the wipe
-     */
-    public String firstStepDone() {
-        String name = displayName == null || displayName.isBlank() ? "piece" : displayName.toLowerCase(Locale.ROOT);
-        return "The " + name + " is clean.";
     }
 
     /**

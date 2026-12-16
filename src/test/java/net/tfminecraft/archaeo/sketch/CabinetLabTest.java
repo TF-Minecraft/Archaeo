@@ -3,6 +3,7 @@ package net.tfminecraft.archaeo.sketch;
 import static org.junit.Assert.*;
 import static org.mockito.Mockito.*;
 
+import net.tfminecraft.archaeo.Said;
 import java.time.Instant;
 import java.util.*;
 import net.tfminecraft.archaeo.config.*;
@@ -23,6 +24,7 @@ import org.mockbukkit.mockbukkit.ServerMock;
 import org.mockbukkit.mockbukkit.entity.PlayerMock;
 
 public class CabinetLabTest {
+    @org.junit.Rule public final Said said = new Said();
     private ServerMock server;
     private JavaPlugin plugin;
     private PlayerMock player;
@@ -191,5 +193,5 @@ public class CabinetLabTest {
     private CabinetLabBoard board() { return (CabinetLabBoard) player.getOpenInventory().getTopInventory().getHolder(); }
     private static int dirty(CabinetLabBoard board) { for (int slot = 0; slot < LabSettings.FIELD_SLOTS; slot++) if (board.isDirty(slot)) return slot; throw new AssertionError("No dirty cells"); }
     private static void assertEmpty(ItemStack stack) { assertTrue(stack == null || stack.getType().isAir()); }
-    private List<String> messages() { List<String> result = new ArrayList<>(); String message; while ((message = player.nextMessage()) != null) result.add(ChatColor.stripColor(message)); return result; }
+    private List<String> messages() { return Said.lines(player); }
 }

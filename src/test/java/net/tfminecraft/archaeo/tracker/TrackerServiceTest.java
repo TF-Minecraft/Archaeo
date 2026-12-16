@@ -1,5 +1,6 @@
 package net.tfminecraft.archaeo.tracker;
 
+import net.tfminecraft.archaeo.Said;
 import net.tfminecraft.archaeo.config.TrackerSettings;
 import net.tfminecraft.archaeo.item.ItemRef;
 import net.tfminecraft.archaeo.item.TrackerItem;
@@ -27,6 +28,7 @@ import static org.junit.Assert.*;
 import static org.mockito.Mockito.*;
 
 public class TrackerServiceTest {
+    @org.junit.Rule public final Said said = new Said();
     private ServerMock server;
     private WorldMock world;
     private PlayerMock player;
@@ -120,20 +122,19 @@ public class TrackerServiceTest {
     public void heldTrackersNotifyOncePerCooldownAndDroppingThemStopsScanning() {
         site(0, 0);
         player.teleport(new Location(world, 8, 5, 8));
-        tracker.pulse(); assertNull(player.nextMessage());
+        tracker.pulse(); assertNull(Said.next(player));
         player.getInventory().setItemInOffHand(new ItemStack(Material.COMPASS));
         tracker.pulse();
-        assertEquals("Archaeological signal detected.", player.nextMessage());
-        assertTrue(player.nextMessage().startsWith("Prospect the area"));
-        tracker.pulse(); assertNull(player.nextMessage());
-        player.getInventory().clear(); tracker.pulse(); assertNull(player.nextMessage());
+        assertEquals("Archaeological signal detected.\nProspect the area to determine the site location.", Said.next(player));
+        tracker.pulse(); assertNull(Said.next(player));
+        player.getInventory().clear(); tracker.pulse(); assertNull(Said.next(player));
         tracker.setSettings(settings(false, false));
         player.getInventory().setItemInMainHand(new ItemStack(Material.COMPASS));
-        tracker.pulse(); assertNull(player.nextMessage());
+        tracker.pulse(); assertNull(Said.next(player));
         tracker.stop(); tracker.setSettings(settings(true, false));
         tracker.start(); server.getScheduler().performTicks(22);
-        assertEquals("Archaeological signal detected.", player.nextMessage()); player.nextMessage();
-        tracker.stop(); server.getScheduler().performTicks(30); assertNull(player.nextMessage());
+        assertTrue(Said.next(player).startsWith("Archaeological signal detected."));
+        tracker.stop(); server.getScheduler().performTicks(30); assertNull(Said.next(player));
     }
 
     @Test
@@ -199,7 +200,7 @@ public class TrackerServiceTest {
         player.teleport(new Location(world, 8.5, 5, -4, 0, 0));
         tracker.pulse(); server.getScheduler().performTicks(10);
         assertEquals(List.of(1.55f, 1.61f, 1.67f), chimes());
-        assertEquals("Archaeological signal detected.", player.nextMessage());
+        assertTrue(Said.next(player).startsWith("Archaeological signal detected."));
         clearInvocations(world); tracker.stop();
         player.teleport(new Location(world, 8.5, 5, -20, 0, 0));
         tracker.pulse(); server.getScheduler().performTicks(10);
@@ -225,7 +226,7 @@ public class TrackerServiceTest {
         player.teleport(new Location(world, 8.5, 5, -4, 60, 0));
         tracker.pulse(); server.getScheduler().performTicks(10);
         assertEquals(List.of(0.72f), chimes());
-        assertNull(player.nextMessage());
+        assertNull(Said.next(player));
     }
 
     @Test
@@ -234,8 +235,8 @@ public class TrackerServiceTest {
         player.teleport(new Location(world, 8, 5, 8));
         for (int pulse = 0; pulse < 30; pulse++) { tracker.pulse(); server.getScheduler().performTicks(2); }
         assertTrue(chimes().stream().filter(pitch -> pitch == 1.85f).count() > 1);
-        assertEquals("Archaeological signal detected.", player.nextMessage()); player.nextMessage();
-        assertNull(player.nextMessage());
+        assertTrue(Said.next(player).startsWith("Archaeological signal detected."));
+        assertNull(Said.next(player));
     }
 
     @Test
@@ -256,12 +257,12 @@ public class TrackerServiceTest {
         // A second later the unchanged hands are asked again, in case a pack plugin reloaded.
         tracker.pulse();
         verify(item, times(4)).isTracker(any());
-        assertNull(player.nextMessage());
+        assertNull(Said.next(player));
         // A tracker moved into the off hand is seen on the very next pulse.
         player.getInventory().setItemInOffHand(new ItemStack(Material.COMPASS));
         tracker.pulse();
         verify(item, times(6)).isTracker(any());
-        assertEquals("Archaeological signal detected.", player.nextMessage()); player.nextMessage();
+        assertTrue(Said.next(player).startsWith("Archaeological signal detected."));
         // Same type, different data: matched again, and still a tracker.
         clearInvocations(item);
         ItemStack renamed = new ItemStack(Material.COMPASS);

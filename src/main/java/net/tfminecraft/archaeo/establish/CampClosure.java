@@ -1,5 +1,6 @@
 package net.tfminecraft.archaeo.establish;
 
+import net.tfminecraft.archaeo.Texts;
 import net.tfminecraft.archaeo.model.Site;
 import net.tfminecraft.archaeo.site.SiteRepository;
 import org.bukkit.Location;
@@ -53,10 +54,9 @@ public final class CampClosure {
         deliverFieldBook(closer, site);
         int percent = site.completionPercent();
         if (site.isUnfinishedCut()) {
-            closer.sendMessage("Closed " + site.publicName() + " at " + percent
-                    + "% complete. The record is in the field book.");
+            Texts.success(closer, "camp.close.done-unfinished", "site", site.publicName(), "percent", percent);
         } else {
-            closer.sendMessage("Closed " + site.publicName() + ". The record is in the field book.");
+            Texts.success(closer, "camp.close.done", "site", site.publicName());
         }
         notifyDirector(closer, site);
         return true;
@@ -75,7 +75,7 @@ public final class CampClosure {
         World world = plugin.getServer().getWorld(site.getWorldName());
         // The dossier stores the camp origin as one unit, so a present X means Y and Z are there too.
         if (world == null || site.getCampX() == null) {
-            closer.sendMessage("No field book could be given from console.");
+            Texts.error(closer, "staff.ruin.no-book");
             return;
         }
         Location drop = new Location(
@@ -84,7 +84,7 @@ public final class CampClosure {
                 site.getCampY() + 1.0,
                 site.getCampZ() + 0.5);
         world.dropItemNaturally(drop, book);
-        closer.sendMessage("Field book dropped at the camp.");
+        Texts.staff(closer, "staff.ruin.book-dropped");
     }
 
     /**
@@ -103,8 +103,7 @@ public final class CampClosure {
         Player director = ref == null ? null : plugin.getServer().getPlayer(ref.ownerId());
         if (director != null && !directorId.equals(net.tfminecraft.archaeo.ownership.CharacterActors.id(site, director))) director = null;
         if (director != null) {
-            director.sendMessage("The camp at " + site.publicName()
-                    + " was closed. The record is in a field book.");
+            Texts.info(director, "camp.close.director-told", "site", site.publicName());
         }
     }
 

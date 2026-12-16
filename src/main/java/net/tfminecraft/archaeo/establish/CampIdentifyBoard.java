@@ -1,5 +1,6 @@
 package net.tfminecraft.archaeo.establish;
 
+import net.tfminecraft.archaeo.Texts;
 import net.tfminecraft.archaeo.config.ArtifactTemplate;
 import net.tfminecraft.archaeo.config.CatalogRegistry;
 import net.tfminecraft.archaeo.config.InterpretationTemplate;
@@ -8,14 +9,12 @@ import net.tfminecraft.archaeo.item.RecoveredFindItem;
 import net.tfminecraft.archaeo.model.BuriedFind;
 import net.tfminecraft.archaeo.model.Site;
 import org.bukkit.Bukkit;
-import org.bukkit.ChatColor;
 import org.bukkit.Material;
 import org.bukkit.entity.Player;
 import org.bukkit.event.inventory.InventoryType;
 import org.bukkit.inventory.Inventory;
 import org.bukkit.inventory.InventoryHolder;
 import org.bukkit.inventory.ItemStack;
-import org.bukkit.inventory.meta.ItemMeta;
 
 import java.util.ArrayList;
 import java.util.HashSet;
@@ -129,7 +128,7 @@ public final class CampIdentifyBoard implements InventoryHolder {
         }
         type = catalogs.nextOpenType(find);
         if (type == null) {
-            player.sendMessage(ChatColor.GOLD + "The record on this piece is complete.");
+            Texts.info(player, "cabinet.complete");
             if (atCabinet) {
                 player.closeInventory();
             } else {
@@ -149,7 +148,8 @@ public final class CampIdentifyBoard implements InventoryHolder {
         if (title.length() > 32) {
             title = title.substring(0, 32);
         }
-        inventory = Bukkit.createInventory(this, InventoryType.BREWING, title);
+        inventory = Bukkit.createInventory(this, InventoryType.BREWING,
+                Texts.menuTitle("cabinet.reading.title", "question", title));
         inventory.setItem(SLOT_PIECE, recovered.standIn(template, site, find, catalogs));
         for (int i = 0; i < OFFER_SLOTS.length; i++) {
             if (i >= offers.size()) {
@@ -159,12 +159,8 @@ public final class CampIdentifyBoard implements InventoryHolder {
             offerIds.add(option.id());
             inventory.setItem(OFFER_SLOTS[i], offerItem(option));
         }
-        inventory.setItem(SLOT_BACK, named(
-                Material.BLAZE_POWDER,
-                ChatColor.WHITE + "Back",
-                ChatColor.GRAY + (atCabinet
-                        ? "Leave the cabinet. Signed answers stay."
-                        : "Leave the station. Signed answers stay.")));
+        inventory.setItem(SLOT_BACK, Texts.button(Material.BLAZE_POWDER, "back",
+                atCabinet ? "cabinet.reading.leave-cabinet" : "cabinet.reading.leave-station"));
         net.tfminecraft.archaeo.ownership.CharacterActors.open(player, inventory);
         return true;
     }
@@ -212,25 +208,6 @@ public final class CampIdentifyBoard implements InventoryHolder {
      * @return book shown in a bottle slot
      */
     private static ItemStack offerItem(InterpretationTemplate option) {
-        return named(
-                Material.BOOK,
-                ChatColor.WHITE + option.displayName(),
-                ChatColor.GRAY + "Click to sign this reading.",
-                ChatColor.DARK_GRAY + "Once signed, it cannot be unpicked.");
-    }
-
-    /**
-     * @param material icon
-     * @param name display name
-     * @param lore extra lines
-     * @return stack
-     */
-    private static ItemStack named(Material material, String name, String... lore) {
-        ItemStack stack = new ItemStack(material);
-        ItemMeta meta = stack.getItemMeta();
-        meta.setDisplayName(name);
-        meta.setLore(List.of(lore));
-        stack.setItemMeta(meta);
-        return stack;
+        return Texts.icon(Material.BOOK, Texts.lines("cabinet.reading.option", "reading", option.displayName()));
     }
 }

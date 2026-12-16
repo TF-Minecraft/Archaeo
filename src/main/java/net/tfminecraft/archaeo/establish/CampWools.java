@@ -1,5 +1,6 @@
 package net.tfminecraft.archaeo.establish;
 
+import net.tfminecraft.archaeo.Texts;
 import org.bukkit.DyeColor;
 import org.bukkit.Material;
 
@@ -50,10 +51,10 @@ public final class CampWools {
 
     /**
      * @param color accent
-     * @return short English label
+     * @return name of that wool in the menus
      */
     public static String label(DyeColor color) {
-        return color.name().toLowerCase().replace('_', ' ') + " wool";
+        return Texts.word("colour-menu.wool", "colour", color.name().toLowerCase().replace('_', ' '));
     }
 
     /**

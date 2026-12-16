@@ -1,5 +1,6 @@
 package net.tfminecraft.archaeo.excavation;
 
+import net.tfminecraft.archaeo.Texts;
 import org.bukkit.Location;
 import org.bukkit.Sound;
 import org.bukkit.SoundCategory;
@@ -11,8 +12,6 @@ import org.bukkit.entity.Player;
  * Used on the established cut and on unclaimed ruins so a random miner still notices.
  */
 public final class FindBreakCue {
-    private static final String MESSAGE = "Buried archaeological remains were destroyed.";
-
     private FindBreakCue() {
     }
 
@@ -27,7 +26,7 @@ public final class FindBreakCue {
         block.getWorld().playSound(at, Sound.BLOCK_DECORATED_POT_SHATTER, SoundCategory.BLOCKS, 1.15f, 0.8f);
         block.getWorld().playSound(at, Sound.ENTITY_ITEM_BREAK, SoundCategory.PLAYERS, 0.55f, 0.55f);
         if (player != null) {
-            player.sendMessage(MESSAGE);
+            Texts.error(player, "dig.find-destroyed");
         }
     }
 }

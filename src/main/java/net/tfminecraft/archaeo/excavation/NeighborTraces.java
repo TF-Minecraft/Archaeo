@@ -1,5 +1,8 @@
 package net.tfminecraft.archaeo.excavation;
 
+import net.tfminecraft.archaeo.Texts;
+import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.JoinConfiguration;
 import net.tfminecraft.archaeo.config.ArtifactTemplate;
 import net.tfminecraft.archaeo.config.CatalogRegistry;
 import net.tfminecraft.archaeo.model.BlockCell;
@@ -52,43 +55,16 @@ public final class NeighborTraces {
     }
 
     /**
-     * Chat line after a cut. Silent when no traces so empty fill does not flood the log.
-     *
      * @param catalogs material labels
-     * @param counts {@link #count} result
-     * @return English line, or {@code null} when the neighbourhood is clear
+     * @param counts material id to neighbour cubes, not empty
+     * @return material names and counts, for the chat line after a cut and for the HUD
      */
-    public static String chatLine(CatalogRegistry catalogs, Map<String, Integer> counts) {
-        if (counts.isEmpty()) {
-            return null;
-        }
-        return "Traces of " + joined(catalogs, counts);
-    }
-
-    /**
-     * Compact HUD fragment for an opened air cell.
-     *
-     * @param catalogs material labels
-     * @param counts {@link #count} result
-     * @return {@code Ceramic: 1 · Bone: 1} or {@code clear}
-     */
-    public static String hudFragment(CatalogRegistry catalogs, Map<String, Integer> counts) {
-        if (counts.isEmpty()) {
-            return "clear";
-        }
-        return joined(catalogs, counts);
-    }
-
-    /**
-     * @param catalogs material labels
-     * @param counts material id to cube count
-     * @return {@code ceramic: 1 · bone: 1}
-     */
-    private static String joined(CatalogRegistry catalogs, Map<String, Integer> counts) {
-        List<String> parts = new ArrayList<>(counts.size());
+    public static Component joined(CatalogRegistry catalogs, Map<String, Integer> counts) {
+        List<Component> parts = new ArrayList<>(counts.size());
         for (Map.Entry<String, Integer> entry : counts.entrySet()) {
-            parts.add(catalogs.materialDisplayName(entry.getKey()) + ": " + entry.getValue());
+            parts.add(Texts.part("dig.trace",
+                    "material", catalogs.materialDisplayName(entry.getKey()), "count", entry.getValue()));
         }
-        return String.join(" · ", parts);
+        return Component.join(JoinConfiguration.separator(Texts.part("dig.trace-separator")), parts);
     }
 }

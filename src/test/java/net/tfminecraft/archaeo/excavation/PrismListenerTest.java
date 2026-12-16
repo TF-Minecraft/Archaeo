@@ -1,5 +1,6 @@
 package net.tfminecraft.archaeo.excavation;
 
+import net.tfminecraft.archaeo.Said;
 import net.tfminecraft.archaeo.model.*;
 import net.tfminecraft.archaeo.config.PickSettings;
 import net.tfminecraft.archaeo.site.SiteRepository;
@@ -34,6 +35,7 @@ import static org.junit.Assert.*;
 import static org.mockito.Mockito.*;
 
 public class PrismListenerTest {
+    @org.junit.Rule public final Said said = new Said();
     private ServerMock server;
     private SnapshotWorld world;
     private SiteRepository sites;
@@ -108,7 +110,7 @@ public class PrismListenerTest {
         assertTrue(damage.isCancelled());
         assertEquals(100, find.getConservation());
         assertFalse(site.stratumAt(40).isDisturbed());
-        verify(player, times(1)).sendMessage("Use an excavation tool.");
+        Said.once(player, "Use an excavation tool");
         verify(sites, never()).save(any());
     }
 
@@ -121,7 +123,7 @@ public class PrismListenerTest {
         BlockDamageEvent damage = new BlockDamageEvent(player, block, new ItemStack(Material.IRON_PICKAXE), false);
         listener.onDamage(damage);
         assertFalse(damage.isCancelled());
-        verify(player, never()).sendMessage(anyString());
+        Said.nothing(player);
     }
 
     @Test
@@ -152,7 +154,7 @@ public class PrismListenerTest {
         server.getPluginManager().callEvent(new BlockBreakEvent(block, player));
         assertEquals(67, find.getConservation());
         verify(sites, times(1)).save(site);
-        verify(player, times(1)).sendMessage("Buried archaeological remains were destroyed.");
+        Said.once(player, "Buried archaeological remains were destroyed.");
     }
 
     @Test
@@ -236,7 +238,7 @@ public class PrismListenerTest {
         assertEquals(SiteStatus.EXHAUSTED, site.getStatus());
         assertEquals(player.getUniqueId(), find.getRecoveredBy());
         assertTrue(find.getFindNumber() > 0);
-        verify(player, times(1)).sendMessage("Buried archaeological remains were destroyed.");
+        Said.once(player, "Buried archaeological remains were destroyed.");
         verify(sites, times(2)).save(site);
     }
 
@@ -351,12 +353,12 @@ public class PrismListenerTest {
         java.util.concurrent.atomic.AtomicLong now = new java.util.concurrent.atomic.AtomicLong(1_000_000); listener.clock = now::get;
         server.getPluginManager().callEvent(new BlockBreakEvent(block, player));
         now.addAndGet(2999); server.getPluginManager().callEvent(new BlockBreakEvent(block, player));
-        verify(player, times(1)).sendMessage("Use an excavation tool.");
+        Said.once(player, "Use an excavation tool");
         now.addAndGet(1);
         BlockBreakEvent later = new BlockBreakEvent(block, player);
         server.getPluginManager().callEvent(later);
         assertTrue(later.isCancelled());
-        verify(player, times(2)).sendMessage("Use an excavation tool.");
+        Said.times(2, player, "Use an excavation tool");
         assertEquals(Material.STONE, block.getType());
     }
 

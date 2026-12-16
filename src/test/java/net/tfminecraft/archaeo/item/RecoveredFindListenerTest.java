@@ -3,6 +3,7 @@ package net.tfminecraft.archaeo.item;
 import static org.junit.Assert.*;
 import static org.mockito.Mockito.*;
 
+import net.tfminecraft.archaeo.Said;
 import java.util.*;
 import net.tfminecraft.archaeo.config.*;
 import net.tfminecraft.archaeo.model.*;
@@ -32,6 +33,7 @@ import org.mockbukkit.mockbukkit.ServerMock;
 import org.mockbukkit.mockbukkit.entity.PlayerMock;
 
 public class RecoveredFindListenerTest {
+    @org.junit.Rule public final Said said = new Said();
     private ServerMock server;
     private JavaPlugin plugin;
     private PlayerMock player;
@@ -67,11 +69,11 @@ public class RecoveredFindListenerTest {
         assertEquals(Material.DECORATED_POT, artifact.getType());
         BlockPlaceEvent placed = place(artifact, EquipmentSlot.OFF_HAND);
         assertTrue(placed.isCancelled());
-        assertEquals(ChatColor.RED + "Artifacts can only be placed on displays.", player.nextMessage());
+        assertEquals("Can't be placed | Artifacts only go on displays", Said.next(player));
 
         BlockPlaceEvent plain = place(new ItemStack(Material.DECORATED_POT), EquipmentSlot.HAND);
         assertFalse(plain.isCancelled());
-        assertNull(player.nextMessage());
+        assertNull(Said.next(player));
     }
 
     @Test public void anvilPreviewPreservesArchiveTagWhenVanillaOutputLosesIt() {

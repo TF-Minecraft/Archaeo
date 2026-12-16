@@ -1,5 +1,7 @@
 package net.tfminecraft.archaeo.item;
 
+import net.tfminecraft.archaeo.Texts;
+import net.kyori.adventure.text.Component;
 import net.tfminecraft.archaeo.config.ArtifactTemplate;
 import net.tfminecraft.archaeo.config.CatalogRegistry;
 import net.tfminecraft.archaeo.config.InterpretationTemplate;
@@ -401,8 +403,10 @@ public class RecoveredFindItem {
         ItemMeta meta = stack.getItemMeta();
         meta.setDisplayName(ChatColor.WHITE + name);
         List<String> lines = lore(template, site, find, grade, find.isFieldDamaged(), catalogs);
-        lines.add(ChatColor.DARK_GRAY + "The real artifact stays in your hand.");
         meta.setLore(lines);
+        List<Component> lore = meta.hasLore() ? new ArrayList<>(meta.lore()) : new ArrayList<>();
+        lore.addAll(Texts.lines("cabinet.register.stand-in"));
+        meta.lore(lore);
         stack.setItemMeta(meta);
         return stack;
     }

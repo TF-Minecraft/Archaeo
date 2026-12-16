@@ -1,5 +1,6 @@
 package net.tfminecraft.archaeo.sketch;
 
+import net.tfminecraft.archaeo.Texts;
 import net.tfminecraft.archaeo.config.ArtifactTemplate;
 import net.tfminecraft.archaeo.config.CatalogRegistry;
 import net.tfminecraft.archaeo.config.FindMaterial;
@@ -12,7 +13,6 @@ import net.tfminecraft.archaeo.model.BuriedFind;
 import net.tfminecraft.archaeo.model.FindState;
 import net.tfminecraft.archaeo.model.Site;
 import net.tfminecraft.archaeo.site.SiteRepository;
-import org.bukkit.ChatColor;
 import org.bukkit.Location;
 import org.bukkit.Material;
 import org.bukkit.NamespacedKey;
@@ -114,8 +114,7 @@ final class CabinetLab {
             open.remove(player.getUniqueId(), board);
             return true;
         }
-        player.sendMessage(ChatColor.GOLD + "Pick a tool and wipe the dirt. "
-                + ChatColor.WHITE + material.firstStepGerund() + ".");
+        Texts.info(player, "cabinet.clean.start");
         return true;
     }
 
@@ -177,7 +176,7 @@ final class CabinetLab {
             if (!board.isDirty(slot)) {
                 return cursor;
             }
-            player.sendMessage(ChatColor.GRAY + "Pick a tool from the rack, then wipe the dirt.");
+            Texts.info(player, "cabinet.clean.pick-tool");
             return cursor;
         }
         tryWipe(player, board, slot, cursor);
@@ -214,7 +213,7 @@ final class CabinetLab {
             if (!board.warnedWrongTool()) {
                 board.markWarnedWrongTool();
                 String label = stain.label().toLowerCase(java.util.Locale.ROOT);
-                player.sendMessage(ChatColor.GOLD + "That tool is not for " + label + ".");
+                Texts.error(player, "cabinet.clean.wrong-tool", "stain", label);
             }
             player.playSound(player.getLocation(), Sound.BLOCK_NOTE_BLOCK_BASS, SoundCategory.PLAYERS, 0.4f, 0.7f);
             return;
@@ -243,8 +242,10 @@ final class CabinetLab {
             String grade = catalogs.pick().conservation().gradeLabel(find.getConservation());
             recovered.refreshCarried(player, site, find, template, grade, catalogs);
         }
-        player.sendMessage(ChatColor.GOLD + board.material().firstStepDone() + ChatColor.WHITE + " (1/3)");
-        player.sendMessage(ChatColor.GRAY + "Draw the piece and register the drawing at the cabinet. (2/3)");
+        String name = board.material().displayName();
+        Texts.success(player, "cabinet.clean.done", "material",
+                name == null || name.isBlank() ? Texts.word("cabinet.clean.piece") : name.toLowerCase(java.util.Locale.ROOT));
+        Texts.info(player, "cabinet.clean.next");
         var actor=identity.token(player);
         plugin.getServer().getScheduler().runTask(plugin, () -> {
             if (player.isOnline()&&net.tfminecraft.archaeo.ownership.CharacterActors.current(actor,player)&&open.get(player.getUniqueId())==board) {

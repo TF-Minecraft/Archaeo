@@ -1,5 +1,7 @@
 package net.tfminecraft.archaeo.establish;
 
+import net.tfminecraft.archaeo.Texts;
+import net.kyori.adventure.text.Component;
 import net.tfminecraft.archaeo.config.ArtifactTemplate;
 import net.tfminecraft.archaeo.config.CatalogRegistry;
 import net.tfminecraft.archaeo.item.RecoveredFindItem;
@@ -8,13 +10,11 @@ import net.tfminecraft.archaeo.model.FindState;
 import net.tfminecraft.archaeo.model.Site;
 import net.tfminecraft.archaeo.model.SiteStatus;
 import org.bukkit.Bukkit;
-import org.bukkit.ChatColor;
 import org.bukkit.Material;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.Inventory;
 import org.bukkit.inventory.InventoryHolder;
 import org.bukkit.inventory.ItemStack;
-import org.bukkit.inventory.meta.ItemMeta;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -73,22 +73,15 @@ public final class CampFindsBoard implements InventoryHolder {
         for (BuriedFind find : register) {
             finds.add(find.getId());
         }
-        inventory = Bukkit.createInventory(this, 27, "Finds");
+        inventory = Bukkit.createInventory(this, 27, Texts.menuTitle("finds-menu.title"));
         int shown = Math.min(register.size(), LIST_SLOTS);
         for (int i = 0; i < shown; i++) {
             inventory.setItem(i, rowItem(site, register.get(i)));
         }
         if (director && site.getStatus() == SiteStatus.EXHAUSTED) {
-            inventory.setItem(SLOT_REPORT, named(
-                    Material.WRITTEN_BOOK,
-                    ChatColor.GOLD + "Issue report",
-                    ChatColor.GRAY + "A signed book of this excavation.",
-                    ChatColor.DARK_GRAY + "Reprints read the live register."));
+            inventory.setItem(SLOT_REPORT, Texts.icon(Material.WRITTEN_BOOK, Texts.lines("finds-menu.report")));
         }
-        inventory.setItem(SLOT_BACK, named(
-                Material.BARRIER,
-                ChatColor.WHITE + "Back",
-                ChatColor.GRAY + "Return to the excavation board."));
+        inventory.setItem(SLOT_BACK, Texts.button(Material.BARRIER, "back", "board.back"));
         net.tfminecraft.archaeo.ownership.CharacterActors.open(player, inventory);
     }
 
@@ -112,56 +105,30 @@ public final class CampFindsBoard implements InventoryHolder {
         ArtifactTemplate template = catalogs.artifact(find.getArtifactId());
         String name = find.shownName(template == null ? null : template.displayName());
         String number = find.publicNumber(site);
-        List<String> lore = new ArrayList<>();
-        lore.add(ChatColor.GOLD + (number == null ? "—" : number));
-        lore.add(ChatColor.GRAY + "Stratum " + find.getStratumId());
-        lore.add(statusColor(find) + find.catalogStatusLabel());
-        lore.add(ChatColor.DARK_GRAY + "Click to open the fiche.");
-        return named(recovered.baseStack(template, find), ChatColor.WHITE + name, lore.toArray(String[]::new));
+        List<Component> lines = Texts.lines("finds-menu.row",
+                "find", name, "number", number == null ? "—" : number, "stratum", find.getStratumId());
+        lines.addAll(Texts.lines(statusKey(find), "status", find.catalogStatusLabel()));
+        lines.addAll(Texts.lines("finds-menu.open"));
+        ItemStack base = recovered.baseStack(template, find);
+        ItemStack icon = base == null ? new ItemStack(Material.BRICK) : base.clone();
+        icon.setAmount(1);
+        return Texts.icon(icon, lines);
     }
 
     /**
      * @param find archive row
-     * @return colour for the status line
+     * @return message key that colours the status line
      */
-    private static ChatColor statusColor(BuriedFind find) {
+    private static String statusKey(BuriedFind find) {
         if (find.getState() == FindState.LOST) {
-            return ChatColor.RED;
+            return "finds-menu.status-lost";
         }
         if (find.isCatalogued()) {
-            return ChatColor.GOLD;
+            return "finds-menu.status-done";
         }
         if (find.isStudied() || find.hasFieldSketch() || find.isLabCleaned()) {
-            return ChatColor.AQUA;
+            return "finds-menu.status-started";
         }
-        return ChatColor.GRAY;
-    }
-
-    /**
-     * @param material icon
-     * @param name display name
-     * @param lore extra lines
-     * @return stack
-     */
-    private static ItemStack named(Material material, String name, String... lore) {
-        return named(new ItemStack(material), name, lore);
-    }
-
-    /**
-     * Copies pack custom-model data from {@code base}, then stamps camp name and lore.
-     *
-     * @param base appearance, including ItemsAdder / MMOItems stacks
-     * @param name display name
-     * @param lore extra lines
-     * @return stack
-     */
-    private static ItemStack named(ItemStack base, String name, String... lore) {
-        ItemStack stack = base == null ? new ItemStack(Material.BRICK) : base.clone();
-        stack.setAmount(1);
-        ItemMeta meta = stack.getItemMeta();
-        meta.setDisplayName(name);
-        meta.setLore(List.of(lore));
-        stack.setItemMeta(meta);
-        return stack;
+        return "finds-menu.status";
     }
 }

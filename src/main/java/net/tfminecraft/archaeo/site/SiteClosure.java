@@ -1,5 +1,8 @@
 package net.tfminecraft.archaeo.site;
 
+import net.tfminecraft.archaeo.Texts;
+import net.tfminecraft.tlibs.feedback.Message;
+import net.tfminecraft.tlibs.feedback.MessageType;
 import net.tfminecraft.archaeo.model.Site;
 import org.bukkit.Bukkit;
 import org.bukkit.World;
@@ -41,8 +44,7 @@ public final class SiteClosure {
      * @param site excavation that just ran out of recoverable finds
      */
     private static void announce(Site site) {
-        String message = "The excavation at " + site.publicName()
-                + " is exhausted: nothing remains to recover.";
+        Message message = Texts.get("dig.exhausted", MessageType.INFO, "site", site.publicName());
         Set<UUID> told = new HashSet<>();
         World world = site.getWorldName() == null ? null : Bukkit.getWorld(site.getWorldName());
         if (world != null) {
@@ -52,7 +54,7 @@ public final class SiteClosure {
                 int px = player.getLocation().getBlockX() >> 4;
                 int pz = player.getLocation().getBlockZ() >> 4;
                 if (Math.abs(px - cx) <= 1 && Math.abs(pz - cz) <= 1) {
-                    player.sendMessage(message);
+                    message.send(player);
                     told.add(player.getUniqueId());
                 }
             }
@@ -68,14 +70,14 @@ public final class SiteClosure {
      * @param message English line
      * @param told people who already received it in the field
      */
-    private static void tell(Site site, UUID playerId, String message, Set<UUID> told) {
+    private static void tell(Site site, UUID playerId, Message message, Set<UUID> told) {
         var ref=site.getActorRefs().get(playerId);
         if (ref == null || !told.add(ref.ownerId())) {
             return;
         }
         Player player = Bukkit.getPlayer(ref.ownerId());
         if (player != null && ref.equals(net.tfminecraft.archaeo.ownership.CharacterActors.session(player).map(s->s.ref()).orElse(null))) {
-            player.sendMessage(message);
+            message.send(player);
         }
     }
 }

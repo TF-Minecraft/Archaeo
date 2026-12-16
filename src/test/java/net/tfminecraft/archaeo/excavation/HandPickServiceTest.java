@@ -1,7 +1,9 @@
 package net.tfminecraft.archaeo.excavation;
 
+import net.tfminecraft.archaeo.Said;
+import net.kyori.adventure.title.Title;
+import net.tfminecraft.tlibs.feedback.MessageType;
 import net.tfminecraft.archaeo.config.*;
-import net.md_5.bungee.api.chat.BaseComponent;
 import net.tfminecraft.archaeo.item.ItemRef;
 import net.tfminecraft.archaeo.model.*;
 import net.tfminecraft.archaeo.site.SiteRepository;
@@ -40,6 +42,7 @@ import static org.junit.Assert.*;
 import static org.mockito.Mockito.*;
 
 public class HandPickServiceTest {
+    @org.junit.Rule public final Said said = new Said();
     private ServerMock server;
     private SnapshotWorld world;
     private PlayerMock player;
@@ -54,7 +57,6 @@ public class HandPickServiceTest {
     /** Second whitelisted profile, served for a diamond pick when a test configures it. */
     private ExcavationTool survey;
     private final List<String> subtitles = new ArrayList<>();
-    private final List<String> actionBars = new ArrayList<>();
 
     @Before
     public void setup() {
@@ -71,12 +73,8 @@ public class HandPickServiceTest {
         player.teleport(new Location(world, 8, 42, 8));
         player.getInventory().setItemInMainHand(new ItemStack(Material.IRON_PICKAXE));
         doAnswer(invocation -> target).when(player).getTargetBlockExact(6);
-        doReturn(actionBarSink(actionBars)).when(player).spigot();
         doReturn(List.of()).when(player).getLastTwoTargetBlocks(null, 6);
-        doAnswer(invocation -> {
-            subtitles.add(invocation.getArgument(1));
-            return null;
-        }).when(player).sendTitle(anyString(), anyString(), anyInt(), anyInt(), anyInt());
+        recordSubtitles(player, subtitles);
         doNothing().when(player).spawnParticle(any(Particle.class), any(Location.class), anyInt(),
                 anyDouble(), anyDouble(), anyDouble(), anyDouble(), any());
         doNothing().when(player).spawnParticle(any(Particle.class), any(Location.class), anyInt(),
@@ -150,7 +148,7 @@ public class HandPickServiceTest {
         service.noteMining(player, target);
         service.noteMining(player, target);
         assertFalse(service.isCycling(player));
-        verify(player, times(1)).sendMessage("You are not authorised to work on this excavation.");
+        Said.once(player, "You are not authorised to work on this excavation.");
         net.tfminecraft.archaeo.CharacterTestSupport.setDirector(site, player.getUniqueId());
         service.ensureJornada(site, world);
         site.setJornadaPickLeft(1);
@@ -312,7 +310,7 @@ public class HandPickServiceTest {
         assertEquals(SiteStatus.EXHAUSTED, site.getStatus());
         assertEquals(player.getUniqueId(), find.getRecoveredBy());
         assertTrue(find.getFindNumber() > 0);
-        verify(player).sendMessage("Buried archaeological remains were destroyed.");
+        Said.once(player, "Buried archaeological remains were destroyed.");
     }
 
     @Test
@@ -379,7 +377,7 @@ public class HandPickServiceTest {
         ticks(3);
         verify(player, never()).getTargetBlockExact(anyInt());
         assertTrue(speed.getModifiers().isEmpty());
-        assertTrue(actionBars.isEmpty());
+        assertTrue(actionBars().isEmpty());
     }
 
     @Test
@@ -392,12 +390,12 @@ public class HandPickServiceTest {
         service.syncHeldTool(player);
         verify(player, never()).getTargetBlockExact(anyInt());
         assertTrue(speed.getModifiers().isEmpty());
-        assertTrue(actionBars.isEmpty());
+        assertTrue(actionBars().isEmpty());
         player.teleport(new Location(world, 23, 42, 8));
         ticks(1);
         verify(player, times(1)).getTargetBlockExact(6);
         assertEquals(1, speed.getModifiers().size());
-        assertEquals("STRATUM I  ⛏ 10", actionBars.getLast());
+        assertEquals("Stratum I | ⛏ 10", actionBars().getLast());
         site.setStatus(SiteStatus.HIDDEN);
         clearInvocations(player);
         ticks(1);
@@ -412,12 +410,12 @@ public class HandPickServiceTest {
         ticks(1);
         verify(player, times(1)).getTargetBlockExact(6);
         assertEquals(1, speed.getModifiers().size());
-        assertEquals(List.of("STRATUM I  ⛏ 10"), actionBars);
+        assertEquals(List.of("Stratum I | ⛏ 10"), actionBars());
         // Aiming at opened air in the prism shows the HUD but frees vanilla mining.
         target.setType(Material.AIR);
         ticks(1);
         assertTrue(speed.getModifiers().isEmpty());
-        assertEquals(2, actionBars.size());
+        assertEquals("An unchanged HUD line is still on screen", 1, actionBars().size());
         target.setType(Material.STONE);
         service.noteMining(player, target);
         target = null;
@@ -425,8 +423,18 @@ public class HandPickServiceTest {
         ticks(1);
         verify(player, never()).getTargetBlockExact(anyInt());
         assertEquals(1, speed.getModifiers().size());
-        assertEquals("STRATUM I  ⛏ 10", actionBars.getLast());
-        assertEquals(3, actionBars.size());
+        assertEquals("Stratum I | ⛏ 10", actionBars().getLast());
+    }
+
+    @Test
+    public void unchangedHudIsSentAgainOnlyBeforeItFades() {
+        ticks(10);
+        assertEquals(List.of("Stratum I | ⛏ 10"), actionBars());
+        ticks(1);
+        assertEquals(2, actionBars().size());
+        site.setJornadaPickLeft(9);
+        ticks(1);
+        assertEquals("A change shows at once", "Stratum I | ⛏ 9", actionBars().getLast());
     }
 
     @Test
@@ -483,14 +491,14 @@ public class HandPickServiceTest {
         target = stone(8, 40, 9);
         doReturn(List.of(opened, target)).when(player).getLastTwoTargetBlocks(null, 6);
         ticks(1);
-        assertEquals("STRATUM I  ⛏ 10  Ceramic: 1", actionBars.getLast());
+        assertEquals("Stratum I | ⛏ 10 | Ceramic: 1", actionBars().getLast());
         assertEquals(FindState.HIDDEN, nearby.getState());
         nearby.setState(FindState.LOST);
         ticks(1);
-        assertEquals("STRATUM I  ⛏ 10  clear", actionBars.getLast());
+        assertEquals("Stratum I | ⛏ 10 | clear", actionBars().getLast());
         service.setSettings(settings(true, 10, false));
         ticks(1);
-        assertEquals("STRATUM I  ⛏ 10", actionBars.getLast());
+        assertEquals("Stratum I | ⛏ 10", actionBars().getLast());
     }
 
     @Test
@@ -500,14 +508,14 @@ public class HandPickServiceTest {
         nearbyPot(8, 40, 6);
         doReturn(List.of(opened, target)).when(player).getLastTwoTargetBlocks(null, 6);
         ticks(1);
-        assertEquals("STRATUM I  ⛏ 10  Ceramic: 1", actionBars.getLast());
+        assertEquals("Stratum I | ⛏ 10 | Ceramic: 1", actionBars().getLast());
         opened.setType(Material.WATER);
         ticks(1);
-        assertEquals("STRATUM I  ⛏ 10", actionBars.getLast());
+        assertEquals("Stratum I | ⛏ 10", actionBars().getLast());
         target = stone(0, 40, 8);
         doReturn(List.of(world.getBlockAt(-1, 40, 8), target)).when(player).getLastTwoTargetBlocks(null, 6);
         ticks(1);
-        assertEquals("STRATUM I  ⛏ 10", actionBars.getLast());
+        assertEquals("Stratum I | ⛏ 10", actionBars().getLast());
     }
 
     @Test
@@ -516,14 +524,14 @@ public class HandPickServiceTest {
         nearbyPot(8, 40, 7);
         doReturn(List.of(world.getBlockAt(8, 40, 9), target)).when(player).getLastTwoTargetBlocks(null, 6);
         awaitReady();
-        assertEquals("STRATUM I  ⛏ 10", actionBars.getLast());
+        assertEquals("Stratum I | ⛏ 10", actionBars().getLast());
         service.finish(player);
-        verify(player).sendMessage("Traces of Ceramic: 1");
+        Said.once(player, "Traces of Ceramic: 1");
         Block opened = target;
         target = stone(8, 40, 9);
         doReturn(List.of(opened, target)).when(player).getLastTwoTargetBlocks(null, 6);
         ticks(1);
-        assertEquals("STRATUM I  ⛏ 8  Ceramic: 1", actionBars.getLast());
+        assertEquals("Stratum I | ⛏ 8 | Ceramic: 1", actionBars().getLast());
         assertEquals(Material.AIR, opened.getType());
     }
 
@@ -534,10 +542,10 @@ public class HandPickServiceTest {
         aimed.setConservation(75);
         service.setSettings(settings(true, 0, true));
         ticks(1);
-        assertEquals("STRATUM I  ⛏ ∞  75%", actionBars.getLast());
+        assertEquals("Stratum I | ⛏ ∞ | 75%", actionBars().getLast());
         net.tfminecraft.archaeo.CharacterTestSupport.setDirector(site, UUID.randomUUID());
         ticks(1);
-        assertEquals("Not authorised to work here", actionBars.getLast());
+        assertEquals("Not authorised to work here", actionBars().getLast());
         assertEquals(Material.STONE, target.getType());
     }
 
@@ -569,7 +577,7 @@ public class HandPickServiceTest {
         assertEquals(0, site.getJornadaPickLeft());
         assertEquals(1, site.staffLog(winner.getUniqueId()).getBlocksRemoved());
         assertNull(site.workerRecord(waiting.getUniqueId()));
-        verify(waiting).sendMessage("The excavation work day is over.");
+        Said.once(waiting, "The excavation work day is over.");
         verify(sites).save(site);
         assertFalse(service.isCycling(player));
         assertFalse(service.isCycling(second));
@@ -738,11 +746,11 @@ public class HandPickServiceTest {
         service.noteMining(player, target);
         ticks(10);
         assertTrue("An idle hold survives until the stale window", service.isCycling(player));
-        int shown = actionBars.size();
+        int shown = actionBars().size();
         assertTrue(shown > 0);
         site.setStatus(SiteStatus.EXHAUSTED);
         ticks(1);
-        assertEquals("A closed site no longer answers the held cube's HUD", shown, actionBars.size());
+        assertEquals("A closed site no longer answers the held cube's HUD", shown, actionBars().size());
         ticks(10);
         assertFalse(service.isCycling(player));
         site.setStatus(SiteStatus.ESTABLISHED);
@@ -759,7 +767,7 @@ public class HandPickServiceTest {
     public void lookingAtTheSkyWithThePickShowsNoHudAndLeavesMiningUnlocked() {
         target = null;
         ticks(3);
-        assertTrue(actionBars.isEmpty());
+        assertTrue(actionBars().isEmpty());
         assertTrue(player.getAttribute(Attribute.BLOCK_BREAK_SPEED).getModifiers().isEmpty());
     }
 
@@ -771,7 +779,7 @@ public class HandPickServiceTest {
         assertEquals(Material.STONE, target.getType());
         assertEquals(10, site.getJornadaPickLeft());
         assertNull(site.workerRecord(player.getUniqueId()));
-        verify(player).sendMessage("You are not authorised to work on this excavation.");
+        Said.once(player, "You are not authorised to work on this excavation.");
         verify(sites, never()).save(any());
     }
 
@@ -802,8 +810,8 @@ public class HandPickServiceTest {
         awaitReady();
         service.finish(player);
         assertEquals(Material.AIR, target.getType());
-        verify(player, never()).sendMessage(startsWith("Traces of"));
-        verify(player, never()).sendMessage("Buried archaeological remains were destroyed.");
+        Said.times(0, player, "Traces of");
+        Said.times(0, player, "Buried archaeological remains were destroyed.");
     }
 
     @Test
@@ -815,7 +823,7 @@ public class HandPickServiceTest {
         nearbyPot(8, 40, 6);
         doReturn(List.of(world.getBlockAt(8, 40, 7), target)).when(player).getLastTwoTargetBlocks(null, 6);
         ticks(1);
-        assertEquals("STRATUM I  ⛏ 10  Ceramic: 1", actionBars.getLast());
+        assertEquals("Stratum I | ⛏ 10 | Ceramic: 1", actionBars().getLast());
     }
 
     @Test
@@ -827,7 +835,7 @@ public class HandPickServiceTest {
         // Only air is see-through for the line of sight, so it stops in the water at eye level.
         doReturn(List.of(eye)).when(player).getLastTwoTargetBlocks(null, 6);
         ticks(1);
-        assertEquals("STRATUM I  ⛏ 10", actionBars.getLast());
+        assertEquals("Stratum I | ⛏ 10", actionBars().getLast());
     }
 
     @Test
@@ -837,7 +845,7 @@ public class HandPickServiceTest {
         target = world.getBlockAt(8, 41, 7);
         target.setType(Material.TORCH);
         ticks(1);
-        assertEquals("STRATUM I  ⛏ 10  Ceramic: 1", actionBars.getLast());
+        assertEquals("Stratum I | ⛏ 10 | Ceramic: 1", actionBars().getLast());
         assertFalse(service.isCycling(player));
     }
 
@@ -865,10 +873,10 @@ public class HandPickServiceTest {
         net.tfminecraft.archaeo.CharacterTestSupport.setDirector(site, UUID.randomUUID());
         service.noteMining(player, target);
         now.addAndGet(2999); service.noteMining(player, target);
-        verify(player, times(1)).sendMessage("You are not authorised to work on this excavation.");
+        Said.once(player, "You are not authorised to work on this excavation.");
         now.addAndGet(1);
         service.noteMining(player, target);
-        verify(player, times(2)).sendMessage("You are not authorised to work on this excavation.");
+        Said.times(2, player, "You are not authorised to work on this excavation.");
         assertFalse(service.isCycling(player));
     }
 
@@ -915,7 +923,7 @@ public class HandPickServiceTest {
         service.setSettings(settings(true, 10));
         ticks(1);
         verify(tools, times(1)).match(any());
-        assertEquals("STRATUM I  ⛏ 10", actionBars.getLast());
+        assertEquals("Stratum I | ⛏ 10", actionBars().getLast());
     }
 
     @Test
@@ -1003,9 +1011,7 @@ public class HandPickServiceTest {
         doReturn(new AttributeInstanceMock(Attribute.BLOCK_BREAK_SPEED, 1.0))
                 .when(worker).getAttribute(Attribute.BLOCK_BREAK_SPEED);
         doReturn(aimed).when(worker).getTargetBlockExact(6);
-        doReturn(mock(Player.Spigot.class)).when(worker).spigot();
-        doAnswer(invocation -> { cues.add(invocation.getArgument(1)); return null; })
-                .when(worker).sendTitle(anyString(), anyString(), anyInt(), anyInt(), anyInt());
+        recordSubtitles(worker, cues);
         doNothing().when(worker).spawnParticle(any(Particle.class), any(Location.class), anyInt(),
                 anyDouble(), anyDouble(), anyDouble(), anyDouble(), any());
         doNothing().when(worker).spawnParticle(any(Particle.class), any(Location.class), anyInt(),
@@ -1014,16 +1020,15 @@ public class HandPickServiceTest {
         return worker;
     }
 
-    private static Player.Spigot actionBarSink(List<String> messages) {
-        return mock(Player.Spigot.class, invocation -> {
-            if (invocation.getMethod().getName().equals("sendMessage")) {
-                for (Object argument : invocation.getArguments()) {
-                    if (argument instanceof BaseComponent component) messages.add(component.toPlainText());
-                    if (argument instanceof BaseComponent[] components) messages.add(BaseComponent.toPlainText(components));
-                }
-            }
+    private List<String> actionBars() {
+        return Said.all(MessageType.PROGRESS, player);
+    }
+
+    private static void recordSubtitles(Player player, List<String> subtitles) {
+        doAnswer(invocation -> {
+            subtitles.add(Said.plain(invocation.<Title>getArgument(0).subtitle()));
             return null;
-        });
+        }).when(player).showTitle(any(Title.class));
     }
 
     private void awaitReady() {

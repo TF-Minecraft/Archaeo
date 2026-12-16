@@ -1,5 +1,7 @@
 package net.tfminecraft.archaeo.command;
 
+import net.kyori.adventure.text.event.ClickEvent;
+import net.tfminecraft.archaeo.Said;
 import net.tfminecraft.archaeo.ArcheologyPlugin;
 import net.tfminecraft.archaeo.model.Site;
 import net.tfminecraft.archaeo.model.StratumBand;
@@ -7,8 +9,6 @@ import net.tfminecraft.archaeo.model.BuriedFind;
 import net.tfminecraft.archaeo.model.FindState;
 import net.tfminecraft.archaeo.model.BlockCell;
 import org.bukkit.entity.Player;
-import net.md_5.bungee.api.chat.BaseComponent;
-import net.md_5.bungee.api.chat.ClickEvent;
 import net.tfminecraft.archaeo.model.SiteStatus;
 import org.bukkit.Material;
 import org.junit.After;
@@ -26,6 +26,7 @@ import static org.junit.Assert.*;
 import static org.mockito.Mockito.*;
 
 public class ArchaeoCommandTest {
+    @org.junit.Rule public final Said said = new Said();
     private ServerMock server;
     private ArcheologyPlugin plugin;
     private PlayerMock staff;
@@ -57,10 +58,10 @@ public class ArchaeoCommandTest {
     public void deniesNonStaffBeforeDispatchAndCompletion() {
         staff.setOp(false);
         staff.addAttachment(plugin, plugin.catalogs().staffPermission(), false);
-        assertContains(run("give tracker"), "You do not have permission");
+        assertContains(run("give tracker"), "You don't have permission");
         assertTrue(staff.getInventory().isEmpty());
         assertTrue(complete("give", "").isEmpty());
-        assertContains(run("ruin info #56"), "You do not have permission");
+        assertContains(run("ruin info #56"), "You don't have permission");
     }
 
     @Test
@@ -113,7 +114,7 @@ public class ArchaeoCommandTest {
         PlayerMock recipient = player("Recipient");
         assertContains(run("give tracker Recipient"), "to Recipient");
         assertFalse(recipient.getInventory().isEmpty());
-        assertTrue(recipient.nextMessage().contains("received an archaeological tracker"));
+        assertTrue(Said.next(recipient).contains("received an archaeological tracker"));
         assertContains(run("give brush Missing"), "Player not online");
         assertContains(run("give tool nonsense"), "Unknown excavation tool");
         assertContains(run("give nonsense"), "Unknown item");
@@ -185,7 +186,7 @@ public class ArchaeoCommandTest {
         assertFalse(run("ruin auto status").isEmpty());
         assertContains(run("ruin auto reset"), "Cleared auto-ruin evaluation ledger");
         plugin.sites().commit(site);
-        assertContains(run("reload"), "Reloaded Archaeo");
+        assertContains(run("reload"), "Reloaded messages");
         assertEquals("Old camp", plugin.sites().findBySerial(1).orElseThrow().getName());
     }
 
@@ -246,10 +247,22 @@ public class ArchaeoCommandTest {
         assertEquals(net.tfminecraft.archaeo.model.InterestLevel.HIGH, site.getInterest());
     }
 
+    @Test public void reloadSaysWhenTheTextsFileIsBroken() throws Exception {
+        var file = plugin.getDataFolder().toPath().resolve("messages.yml");
+        String shipped = java.nio.file.Files.readString(file);
+        try {
+            java.nio.file.Files.writeString(file, "dig: [broken\n");
+            assertContains(run("reload"), "Some texts in messages.yml could not be used");
+        } finally {
+            java.nio.file.Files.writeString(file, shipped);
+        }
+        assertFalse(run("reload").stream().anyMatch(line -> line.contains("could not be used")));
+    }
+
     @Test public void reloadReportsRefusalInsteadOfClaimingSitesWereReloaded()throws Exception{
         Site site=dossier(1,"Unsaved");var file=plugin.getDataFolder().toPath().resolve("sites/"+site.getId()+".yml");java.nio.file.Files.writeString(file,java.nio.file.Files.readString(file)+"external: retained\n");site.setRecoveredCount(17);plugin.sites().touch(site);
         var blocked=plugin.getDataFolder().toPath().resolve("ownership/conflicts");java.nio.file.Files.createDirectories(blocked.getParent());java.nio.file.Files.writeString(blocked,"not a directory");
-        var messages=run("reload");assertContains(messages,"site reload refused");assertFalse(messages.stream().anyMatch(line->line.contains("Reloaded Archaeo config, catalogs, and sites from disk")));assertSame(site,plugin.sites().findById(site.getId()).orElseThrow());assertEquals(17,site.getRecoveredCount());java.nio.file.Files.delete(blocked);plugin.sites().flushDirty();
+        var messages=run("reload");assertContains(messages,"site reload refused");assertFalse(messages.stream().anyMatch(line->line.contains("Reloaded messages, config, catalogs, and sites from disk")));assertSame(site,plugin.sites().findById(site.getId()).orElseThrow());assertEquals(17,site.getRecoveredCount());java.nio.file.Files.delete(blocked);plugin.sites().flushDirty();
     }
 
     @Test
@@ -276,7 +289,7 @@ public class ArchaeoCommandTest {
         assertContains(run("ruin camps Guest #1"), "not directed by that player");
         assertContains(run("ruin camps #999"), "No site with serial");
         assertContains(run("ruin camps Archaeologist invalid"), "Usage:");
-        camp.setWorldName("unloaded"); assertContains(run("ruin camps #1"), "World not loaded");
+        camp.setWorldName("unloaded"); assertContains(run("ruin camps #1"), "is not loaded");
         camp.setWorldName("world"); camp.setStatus(SiteStatus.CLOSED);
         assertContains(run("ruin camps #1"), "no standing camp");
         assertEquals(guest.getWorld(), staff.getWorld());
@@ -297,9 +310,9 @@ public class ArchaeoCommandTest {
     public void consoleCommandsExplainWorldRequirementsAndCanGiveToNamedPlayers() {
         var console = server.getConsoleSender();
         for (String input : List.of("ruin create low", "find spawn", "ruin info", "ruin camps", "ruin camps #1", "sketch")) {
-            while (console.nextMessage() != null) { }
+            Said.lines(console);
             assertTrue(commands.onCommand(console, plugin.getCommand("archaeo"), "archaeo", input.split(" ")));
-            assertNotNull(input, console.nextMessage());
+            assertNotNull(input, Said.next(console));
         }
         staff.getInventory().clear();
         commands.onCommand(console, plugin.getCommand("archaeo"), "archaeo", new String[]{"give", "tracker", staff.getName()});
@@ -310,23 +323,15 @@ public class ArchaeoCommandTest {
         Site first = dossier(1, "River camp"); net.tfminecraft.archaeo.CharacterTestSupport.establish(first, staff.getUniqueId(), 1, 0, 20, 4, 4);
         Site second = dossier(2, "Hill camp"); net.tfminecraft.archaeo.CharacterTestSupport.establish(second, staff.getUniqueId(), 2, 0, 36, 9, 4);
         Site closed = dossier(3, "Old camp"); net.tfminecraft.archaeo.CharacterTestSupport.establish(closed, staff.getUniqueId(), 3, 0, 52, 4, 4); closed.setStatus(SiteStatus.CLOSED);
-        Player.Spigot spigot = mock(Player.Spigot.class); doReturn(spigot).when(staff).spigot();
-        List<BaseComponent[]> choices = new ArrayList<>();
-        doAnswer(call -> { choices.add((BaseComponent[]) call.getRawArguments()[0]); return null; })
-                .when(spigot).sendMessage(any(BaseComponent[].class));
         var before = staff.getLocation().clone();
         List<String> output = run("ruin camps Archaeologist");
-        assertContains(output, "directs 2 camps"); assertContains(output, "Click [tp]"); assertEquals(before, staff.getLocation());
-        assertEquals(2, choices.size());
-        for (BaseComponent[] choice : choices) {
-            assertEquals(2, choice.length); assertTrue(choice[0].toPlainText().contains("camp"));
-            assertEquals("[tp]", choice[1].toPlainText()); assertEquals(ClickEvent.Action.RUN_COMMAND, choice[1].getClickEvent().getAction());
-            assertNotNull(choice[1].getHoverEvent());
-        }
-        assertEquals(List.of("/archaeo ruin camps #1", "/archaeo ruin camps #2"), choices.stream().map(parts -> parts[1].getClickEvent().getValue()).sorted().toList());
+        assertContains(output, "directs these camps (2)"); assertContains(output, "Click [tp]"); assertEquals(before, staff.getLocation());
+        assertContains(output, "[tp]");
+        assertEquals(List.of(ClickEvent.runCommand("/archaeo ruin camps #1"), ClickEvent.runCommand("/archaeo ruin camps #2")),
+                Said.clicks(staff).stream().sorted(java.util.Comparator.comparing(ClickEvent::value)).toList());
         assertContains(run("ruin camps Archaeologist #2"), "Teleported to");
         assertEquals(36.5, staff.getLocation().getX(), 0); assertEquals(10, staff.getLocation().getY(), 0);
-        assertEquals(2, choices.size());
+        assertEquals(2, Said.clicks(staff).size());
     }
 
     @Test public void detailedDossierReportsStrataSamplingAndDistinctSourcesOfFindDamage() {
@@ -356,12 +361,12 @@ public class ArchaeoCommandTest {
         List<String> stats = run("ruin stats");
         for (String expected : List.of("Ruins: 4", "Hidden: 1", "Excavations: 3", "Active: 1", "Exhausted: 1", "Closed: 1")) assertContains(stats, expected);
         List<String> camps = console("ruin camps Archaeologist");
-        assertContains(camps, "directs 2 camps"); assertContains(camps, "camp 20,4,4"); assertContains(camps, "camp 36,4,4");
+        assertContains(camps, "directs these camps (2)"); assertContains(camps, "camp 20,4,4"); assertContains(camps, "camp 36,4,4");
         assertFalse(camps.stream().anyMatch(line -> line.contains("Closed") || line.contains("[tp]")));
         assertContains(console("ruin camps Archaeologist #2"), "Only a player can teleport");
         assertContains(console("ruin info #2"), "Active");
         exhausted.setStatus(SiteStatus.CLOSED);
-        assertContains(console("ruin camps Archaeologist"), "directs 1 camp:");
+        assertContains(console("ruin camps Archaeologist"), "directs these camps (1):");
     }
 
     @Test public void consoleMustNameTargetsForLocationDependentCommandsAndGivesToolsToNamedPlayers() {
@@ -386,7 +391,7 @@ public class ArchaeoCommandTest {
         }
         PlayerMock worker = player("Worker"); worker.teleport(new org.bukkit.Location(staff.getWorld(), 20, 5, 4));
         assertContains(console("workday reset Worker"), "Reset pick jornada on #1");
-        assertTrue(worker.nextMessage().contains("Staff reset today's Hand Pick actions"));
+        assertTrue(Said.next(worker).contains("Staff reset today's Hand Pick actions"));
         assertEquals(plugin.catalogs().pick().jornadaActions(), active.getJornadaPickLeft());
         active.setJornadaPickLeft(0);
         List<String> reset = run("workday reset all");
@@ -397,7 +402,7 @@ public class ArchaeoCommandTest {
 
     @Test public void unlimitedWorkdayExplainsWhyNoResetIsNeeded() {
         plugin.getConfig().set("excavation.workday-actions", 0); plugin.saveConfig();
-        assertContains(run("reload"), "Reloaded Archaeo");
+        assertContains(run("reload"), "Reloaded messages");
         assertContains(run("workday reset all"), "Work-day actions are unlimited");
         assertTrue(plugin.sites().all().isEmpty());
     }
@@ -449,13 +454,13 @@ public class ArchaeoCommandTest {
 
     @Test public void roleItemFromAMissingPackPluginIsReportedInsteadOfGivingAir() {
         plugin.getConfig().set("tracker.item", "itemsadder:field:tracker"); plugin.saveConfig();
-        assertContains(run("reload"), "Reloaded Archaeo");
+        assertContains(run("reload"), "Reloaded messages");
         staff.getInventory().clear();
         assertContains(run("give tracker"), "Could not create that item");
         assertTrue(staff.getInventory().isEmpty());
         assertContains(run("give tool IRON_PICKAXE Missing"), "Player not online: Missing");
         assertTrue(staff.getInventory().isEmpty());
-        assertContains(run("nonsense extra"), "Usage: /archaeo ruin create");
+        assertContains(run("nonsense extra"), "/archaeo ruin create");
     }
 
     @Test public void workdayResetNamesOnlyNamedSitesAndIgnoresUnopenedGroundUnderfoot() {
@@ -466,20 +471,20 @@ public class ArchaeoCommandTest {
         assertContains(run("workday reset"), "not in an established excavation");
         Site unnamed = dossier(3, null); unnamed.setChunkX(7); net.tfminecraft.archaeo.CharacterTestSupport.establish(unnamed, staff.getUniqueId(), 7, 0, 116, 4, 4); unnamed.setJornadaPickLeft(0);
         staff.teleport(new org.bukkit.Location(staff.getWorld(), 116, 5, 4));
-        assertEquals(List.of("Reset pick jornada on #3 to " + plugin.catalogs().pick().jornadaActions() + "."), run("workday reset"));
+        assertEquals(List.of("Reset pick jornada on #3 — Site to " + plugin.catalogs().pick().jornadaActions() + "."), run("workday reset"));
         unnamed.setName(" ");
-        assertEquals(List.of("Reset pick jornada on #3 to " + plugin.catalogs().pick().jornadaActions() + "."), run("workday reset"));
+        assertEquals(List.of("Reset pick jornada on #3 — Site to " + plugin.catalogs().pick().jornadaActions() + "."), run("workday reset"));
         assertEquals(SiteStatus.CLOSED, closed.getStatus());
     }
 
     @Test public void staffFindFallsBackToTheFirstTemplateAndExplainsAnEmptyArtifactCatalogue() throws Exception {
         writeData("artifacts.yml", "artifacts:\n  urn: {display-name: Urn, size-min: 1, size-max: 2}\n");
-        assertContains(run("reload"), "Reloaded Archaeo");
+        assertContains(run("reload"), "Reloaded messages");
         staff.teleport(new org.bukkit.Location(staff.getWorld(), 5, 8, 5)); staff.getWorld().getBlockAt(5, 8, 5).setType(Material.STONE);
         assertContains(run("find spawn"), "Spawned Urn");
         assertEquals("urn", plugin.sites().findByChunk("world", 0, 0).orElseThrow().getFinds().getFirst().getArtifactId());
         writeData("artifacts.yml", "artifacts: {}\n");
-        assertContains(run("reload"), "Reloaded Archaeo");
+        assertContains(run("reload"), "Reloaded messages");
         staff.teleport(new org.bukkit.Location(staff.getWorld(), 21, 8, 5)); staff.getWorld().getBlockAt(21, 8, 5).setType(Material.STONE);
         assertContains(run("find spawn"), "No artifact templates are loaded.");
         assertTrue(plugin.sites().findByChunk("world", 1, 0).isEmpty());
@@ -526,10 +531,9 @@ public class ArchaeoCommandTest {
         assertContains(run("ruin camps #1"), "has no standing camp to teleport to");
         assertEquals(before, staff.getLocation());
         Site second = dossier(2, "Second camp"); net.tfminecraft.archaeo.CharacterTestSupport.establish(second, staff.getUniqueId(), 2, 0, 36, 4, 4);
-        Player.Spigot spigot = mock(Player.Spigot.class); doReturn(spigot).when(staff).spigot();
         List<String> several = run("ruin camps");
-        assertContains(several, "Archaeologist directs 2 camps:"); assertContains(several, "Click [tp] or run /archaeo ruin camps #serial");
-        verify(spigot, times(2)).sendMessage(any(BaseComponent[].class));
+        assertContains(several, "Archaeologist directs these camps (2):"); assertContains(several, "Click [tp] or run /archaeo ruin camps #serial");
+        assertEquals(2, Said.clicks(staff).size());
         assertEquals(before, staff.getLocation());
     }
 
@@ -540,8 +544,8 @@ public class ArchaeoCommandTest {
         find.setBuriedConservation(80); find.setConservation(80); find.getCells().add(new BlockCell(1, 31, 1)); site.getFinds().add(find);
         List<String> info = run("ruin info #1");
         assertContains(info, "interest: none"); assertContains(info, "Created by: unknown · at unknown");
-        assertTrue(info.contains("  I · Y 30–34"));
-        assertTrue(info.contains("  pot · stratum I · HIDDEN · 1 cells · 80% of 80% buried"));
+        assertTrue(info.contains("■ I · Y 30–34"));
+        assertTrue(info.contains("■ pot · stratum I · HIDDEN · 1 cells · 80% of 80% buried"));
         assertContains(run("ruin info #"), "No site named \"#\"");
     }
 
@@ -617,7 +621,7 @@ public class ArchaeoCommandTest {
         assertEquals(List.of("bRuSh", "BrushUser"), complete("give", "tool", "br"));
         plugin.getConfig().set("excavation.tools.light.items", List.of("BRUSH"));
         plugin.saveConfig();
-        assertContains(run("reload"), "Reloaded Archaeo");
+        assertContains(run("reload"), "Reloaded messages");
 
         for (String kind : List.of("tool", "pick")) {
             for (String prefix : List.of("", "b", "bRu", "bRuSh")) {
@@ -643,7 +647,7 @@ public class ArchaeoCommandTest {
 
         plugin.getConfig().set("excavation.tools.light.items", List.of("AIR"));
         plugin.saveConfig();
-        assertContains(run("reload"), "Reloaded Archaeo");
+        assertContains(run("reload"), "Reloaded messages");
         assertEquals(List.of("bRuSh", "BrushUser"), complete("give", "tool", "br"));
     }
 
@@ -710,7 +714,7 @@ public class ArchaeoCommandTest {
     @Test public void handOnlyExcavationGivesTheFallbackPickAndStillNamesAnOfflineRecipient() {
         for (String profile : List.of("hand", "light", "heavy", "super-heavy")) plugin.getConfig().set("excavation.tools." + profile + ".items", List.of("AIR"));
         plugin.saveConfig();
-        assertContains(run("reload"), "Reloaded Archaeo");
+        assertContains(run("reload"), "Reloaded messages");
         assertEquals(List.of("Archaeologist"), complete("give", "tool", ""));
         assertContains(run("give tool Missing"), "Player not online: Missing");
         staff.getInventory().clear();
@@ -752,7 +756,7 @@ public class ArchaeoCommandTest {
         assertContains(console("give artifact coin #12 Recipient"), "to Recipient");
         assertFalse(recipient.getInventory().isEmpty());
         assertEquals(recipient.getUniqueId(), site.getFinds().getFirst().getRecoveredBy());
-        assertTrue(recipient.nextMessage().contains("Test ruin"));
+        assertTrue(Said.next(recipient).contains("Test ruin"));
         assertTrue(staff.getInventory().isEmpty());
     }
 
@@ -761,7 +765,7 @@ public class ArchaeoCommandTest {
         assertContains(run("give artifact CoIn #12"), "Gave Coin");
         assertEquals("coin", site.getFinds().getFirst().getArtifactId());
         writeData("artifacts.yml", "artifacts:\n  CuStOm_Find:\n    display-name: Custom find\n    item: BRICK\n    strata: [I]\n");
-        assertContains(run("reload"), "Reloaded Archaeo");
+        assertContains(run("reload"), "Reloaded messages");
         assertEquals(List.of("CuStOm_Find"), complete("give", "artifact", "cuST"));
         assertContains(run("give artifact custom_FIND #12"), "Gave Custom find");
         Site reloaded = plugin.sites().findBySerial(12).orElseThrow();
@@ -796,7 +800,7 @@ public class ArchaeoCommandTest {
             var backup = org.bukkit.configuration.file.YamlConfiguration.loadConfiguration(files.findFirst().orElseThrow().toFile());
             assertEquals(2, backup.getMapList("finds").size());
         }
-        assertContains(run("reload"), "Reloaded Archaeo");
+        assertContains(run("reload"), "Reloaded messages");
         Site copy = plugin.sites().findBySerial(12).orElseThrow();
         assertEquals(1, copy.getFinds().size());
         assertEquals(1, copy.getRecoveredCount());
@@ -863,7 +867,7 @@ public class ArchaeoCommandTest {
         assertEquals(List.of("confirm"), complete("find", "restore", "#12", "1", "Recipient", "con"));
         staff.setOp(false);
         staff.addAttachment(plugin, plugin.catalogs().staffPermission(), false);
-        assertContains(run("find restore #12 1 Recipient confirm"), "You do not have permission");
+        assertContains(run("find restore #12 1 Recipient confirm"), "You don't have permission");
     }
 
     @Test public void reportsStoredAndCurrentItemsWithoutChangingLegacyFinds() throws Exception {
@@ -871,7 +875,7 @@ public class ArchaeoCommandTest {
         run("give artifact coin #12");
         BuriedFind find = site.getFinds().getFirst();
         writeData("artifacts.yml", "artifacts:\n  coin:\n    display-name: Coin\n    item: [BRICK, FLOWER_POT]\n    strata: [I]\n");
-        assertContains(run("reload"), "Reloaded Archaeo");
+        assertContains(run("reload"), "Reloaded messages");
         var info = run("find info");
         assertContains(info, "Stored item: GOLD_NUGGET");
         assertContains(info, "Current item(s): BRICK, FLOWER_POT");
@@ -903,7 +907,7 @@ public class ArchaeoCommandTest {
         assertEquals(1, site.getFinds().size());
         staff.setOp(false);
         staff.addAttachment(plugin, plugin.catalogs().staffPermission(), false);
-        assertContains(run("find delete #12 1 confirm"), "You do not have permission");
+        assertContains(run("find delete #12 1 confirm"), "You don't have permission");
         assertTrue(complete("find", "delete", "").isEmpty());
     }
 
@@ -969,21 +973,15 @@ public class ArchaeoCommandTest {
         assertEquals(List.of("Archaeologist"), complete("ruin", "list", "arch"));
         assertTrue(complete("ruin", "list", "a").contains("all"));
         staff.setOp(false); staff.addAttachment(plugin, plugin.catalogs().staffPermission(), false);
-        assertContains(run("ruin list"), "You do not have permission");
+        assertContains(run("ruin list"), "You don't have permission");
         assertTrue(complete("ruin", "list", "").isEmpty());
     }
 
     @Test public void siteDirectorySuggestsTheFindCommandAndFindInfoShowsIdAndName() {
         Site site = dossier(12, "River museum dig");
         var before = staff.getLocation().clone();
-        Player.Spigot spigot = mock(Player.Spigot.class); doReturn(spigot).when(staff).spigot();
-        List<BaseComponent> choices = new ArrayList<>();
-        doAnswer(call -> { choices.add(call.getArgument(0)); return null; })
-                .when(spigot).sendMessage(any(BaseComponent.class));
-        run("ruin list");
-        assertEquals(1, choices.size()); assertTrue(choices.getFirst().toPlainText().contains(site.displayLabel()));
-        assertEquals(ClickEvent.Action.SUGGEST_COMMAND, choices.getFirst().getClickEvent().getAction());
-        assertEquals("/archaeo find list #12", choices.getFirst().getClickEvent().getValue());
+        assertContains(run("ruin list"), site.displayLabel());
+        assertEquals(List.of(ClickEvent.suggestCommand("/archaeo find list #12")), Said.clicks(staff));
         assertEquals(before, staff.getLocation());
         run("give artifact coin #12");
         assertContains(run("find info"), "ruin " + site.displayLabel());
@@ -1000,9 +998,9 @@ public class ArchaeoCommandTest {
     }
 
     private List<String> console(String input) {
-        var sender = server.getConsoleSender(); while (sender.nextMessage() != null) { }
+        var sender = server.getConsoleSender(); Said.lines(sender);
         assertTrue(commands.onCommand(sender, plugin.getCommand("archaeo"), "archaeo", input.split(" ")));
-        List<String> result = new ArrayList<>(); String line; while ((line = sender.nextMessage()) != null) result.add(line); return result;
+        return Said.lines(sender);
     }
 
     private PlayerMock player(String name) {
@@ -1025,13 +1023,10 @@ public class ArchaeoCommandTest {
     }
 
     private List<String> run(String input) {
-        while (staff.nextMessage() != null) { }
+        Said.lines(staff);
         assertTrue(commands.onCommand(staff, plugin.getCommand("archaeo"), "archaeo",
                 input.isEmpty() ? new String[0] : input.split(" ")));
-        List<String> result = new ArrayList<>();
-        String message;
-        while ((message = staff.nextMessage()) != null) result.add(message);
-        return result;
+        return Said.lines(staff);
     }
 
     private List<String> complete(String... args) {

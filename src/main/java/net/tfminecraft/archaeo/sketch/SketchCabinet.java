@@ -1,21 +1,19 @@
 package net.tfminecraft.archaeo.sketch;
 
+import net.tfminecraft.archaeo.Texts;
 import net.tfminecraft.archaeo.config.ArtifactTemplate;
 import net.tfminecraft.archaeo.config.CatalogRegistry;
 import net.tfminecraft.archaeo.item.RecoveredFindItem;
 import net.tfminecraft.archaeo.model.BuriedFind;
 import net.tfminecraft.archaeo.model.Site;
 import org.bukkit.Bukkit;
-import org.bukkit.ChatColor;
 import org.bukkit.Material;
 import org.bukkit.entity.Player;
 import org.bukkit.event.inventory.InventoryType;
 import org.bukkit.inventory.Inventory;
 import org.bukkit.inventory.InventoryHolder;
 import org.bukkit.inventory.ItemStack;
-import org.bukkit.inventory.meta.ItemMeta;
 
-import java.util.List;
 import java.util.UUID;
 
 /**
@@ -74,7 +72,7 @@ public final class SketchCabinet implements InventoryHolder {
     ) {
         this.siteId = site.getId();
         this.findId = find.getId();
-        inventory = Bukkit.createInventory(this, InventoryType.FURNACE, "Register");
+        inventory = Bukkit.createInventory(this, InventoryType.FURNACE, Texts.menuTitle("cabinet.register.title"));
         inventory.setItem(SLOT_FIND, recovered.standIn(template, site, find, catalogs));
         inventory.setItem(SLOT_REGISTER, registerControl());
         net.tfminecraft.archaeo.ownership.CharacterActors.open(player, inventory);
@@ -104,14 +102,7 @@ public final class SketchCabinet implements InventoryHolder {
      * @return Register control
      */
     private static ItemStack registerControl() {
-        ItemStack stack = new ItemStack(Material.WRITABLE_BOOK);
-        ItemMeta meta = stack.getItemMeta();
-        meta.setDisplayName(ChatColor.WHITE + "Register");
-        meta.setLore(List.of(
-                ChatColor.GRAY + "Place the drawing in the top slot.",
-                ChatColor.GRAY + "Then click here."));
-        stack.setItemMeta(meta);
-        return stack;
+        return Texts.icon(Material.WRITABLE_BOOK, Texts.lines("cabinet.register.button"));
     }
 
     /**

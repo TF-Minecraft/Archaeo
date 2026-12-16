@@ -1,5 +1,7 @@
 package net.tfminecraft.archaeo.establish;
 
+import net.kyori.adventure.text.Component;
+import net.tfminecraft.archaeo.Said;
 import net.tfminecraft.archaeo.config.*;
 import net.tfminecraft.archaeo.excavation.HandPickService;
 import net.tfminecraft.archaeo.excavation.PrismOutlineService;
@@ -33,6 +35,7 @@ import static org.junit.Assert.*;
 import static org.mockito.Mockito.*;
 
 public class CampListenerTest {
+    @org.junit.Rule public final Said said = new Said();
     private ServerMock server;
     private JavaPlugin plugin;
     private PlayerMock director, worker;
@@ -89,7 +92,7 @@ public class CampListenerTest {
 
         listener.openBoard(worker, site);
 
-        assertEquals("The excavation world is not loaded.", worker.nextMessage());
+        assertEquals("The excavation world is not loaded.", Said.next(worker));
         assertNull(worker.getOpenInventory().getTopInventory());
         verifyNoInteractions(handPick);
     }
@@ -178,11 +181,11 @@ public class CampListenerTest {
     @Test public void invitesValidateKnownPlayersAndPersistOnlyAfterMainThreadConfirmation() {
         invite(); AsyncPlayerChatEvent unknown = chat(director, "Nobody"); listener.onChat(unknown);
         assertTrue(unknown.isCancelled()); server.getScheduler().performOneTick();
-        assertEquals(List.of(director.getUniqueId()), site.getExcavators()); assertTrue(messages(director).contains("No unique character by that name is known here. Use a character name or UUID."));
+        assertEquals(List.of(director.getUniqueId()), site.getExcavators()); assertTrue(messages(director).contains("No unique character by that name is known here. Use a character name or UUID, or type cancel."));
         AsyncPlayerChatEvent accepted = chat(director, "  wOrKeR  "); listener.onChat(accepted);
         assertTrue(accepted.isCancelled()); assertEquals(List.of(director.getUniqueId()), site.getExcavators());
         server.getScheduler().performOneTick(); assertTrue(site.getExcavators().contains(worker.getUniqueId()));
-        verify(sites).save(site); assertEquals("You may now excavate River camp.", worker.nextMessage());
+        verify(sites).save(site); assertEquals("You may now excavate River camp.", Said.next(worker));
         invite(); listener.onChat(chat(director, "cancel")); server.getScheduler().performOneTick();
         assertTrue(messages(director).contains("Add worker cancelled."));
         AsyncPlayerChatEvent ordinary = chat(director, "hello"); listener.onChat(ordinary); assertFalse(ordinary.isCancelled());
@@ -207,7 +210,7 @@ public class CampListenerTest {
         assertTrue(messages(worker).stream().anyMatch(s -> s.contains("You are now")));
         listener.onWorkerClick(click(director, CampWorkerBoard.SLOT_REMOVE));
         assertFalse(site.getExcavators().contains(worker.getUniqueId())); assertFalse(site.mayWork(worker.getUniqueId()));
-        assertEquals("You may no longer work on River camp.", worker.nextMessage()); verify(sites, times(2)).save(site);
+        assertEquals("You may no longer work on River camp.", Said.next(worker)); verify(sites, times(2)).save(site);
         new CampWorkerBoard(site.getId(), director.getUniqueId(), true).open(director, site);
         listener.onWorkerClick(click(director, CampWorkerBoard.SLOT_REMOVE));
         assertEquals(director.getUniqueId(), site.getDirector()); assertTrue(messages(director).contains("The director cannot be removed."));
@@ -253,7 +256,7 @@ public class CampListenerTest {
         assertTrue(archive.isArchive(copy.getValue())); assertEquals(site.getId(), archive.siteIdOf(copy.getValue()));
         when(sites.findById(site.getId())).thenReturn(Optional.empty()); worker.closeInventory();
         listener.onInteract(interact(worker, null, EquipmentSlot.HAND, book));
-        assertEquals("That excavation record is missing.", worker.nextMessage());
+        assertEquals("That excavation record is missing.", Said.next(worker));
     }
 
     @Test public void stationSigningRequiresRoleAndHeldArtifactThenPersistsTheAuthorOnce() {
@@ -334,8 +337,8 @@ public class CampListenerTest {
         when(catalogs.artifact("pot")).thenReturn(template); when(recovered.isInMainHand(worker, find.getId())).thenReturn(true);
         // Adapt only the unsupported brewing inventory holder; keep boards and question transitions real.
         try (var bukkit = mockStatic(Bukkit.class, CALLS_REAL_METHODS)) {
-            bukkit.when(() -> Bukkit.createInventory(any(InventoryHolder.class), eq(InventoryType.BREWING), anyString()))
-                    .thenAnswer(call -> server.createInventory(call.getArgument(0), 9, (String) call.getArgument(2)));
+            bukkit.when(() -> Bukkit.createInventory(any(InventoryHolder.class), eq(InventoryType.BREWING), any(Component.class)))
+                    .thenAnswer(call -> server.createInventory(call.getArgument(0), 9, (Component) call.getArgument(2)));
             assertTrue(new CampIdentifyBoard(site.getId(), find.getId(), catalogs, recovered, true).open(worker, site));
             InventoryClickEvent firstClick = click(worker, CampIdentifyBoard.SLOT_OFFER_0);
             listener.onIdentifyClick(firstClick);
@@ -674,7 +677,7 @@ public class CampListenerTest {
 
     @Test public void staffInvitesRejectBlankNamesAndClosedCampsAndFileADoubleSubmissionOnce() {
         invite(); listener.onChat(chat(director, "   ")); server.getScheduler().performOneTick();
-        assertTrue(messages(director).contains("No unique character by that name is known here. Use a character name or UUID."));
+        assertTrue(messages(director).contains("No unique character by that name is known here. Use a character name or UUID, or type cancel."));
         listener.onChat(chat(director, "Worker")); listener.onChat(chat(director, "Worker")); // Two lines before the next tick.
         server.getScheduler().performOneTick();
         assertEquals(1, messages(director).stream().filter(line -> line.startsWith("Added")).count());
@@ -716,9 +719,9 @@ public class CampListenerTest {
         var meta = book.getItemMeta(); meta.getPersistentDataContainer().set(new NamespacedKey(plugin, "archive_site_id"),
                 org.bukkit.persistence.PersistentDataType.STRING, "not-a-uuid"); ItemStack damaged = book.clone(); damaged.setItemMeta(meta);
         PlayerInteractEvent open = interact(worker, null, EquipmentSlot.HAND, damaged); listener.onInteract(open);
-        assertTrue(open.isCancelled()); assertEquals("That excavation record is missing.", worker.nextMessage());
+        assertTrue(open.isCancelled()); assertEquals("That excavation record is missing.", Said.next(worker));
         site.setStatus(SiteStatus.HIDDEN); listener.onInteract(interact(worker, null, EquipmentSlot.HAND, book));
-        assertEquals("That excavation record is missing.", worker.nextMessage()); assertNull(worker.getOpenInventory().getTopInventory());
+        assertEquals("That excavation record is missing.", Said.next(worker)); assertNull(worker.getOpenInventory().getTopInventory());
     }
 
     @Test public void onlyTheDirectorSeesTheReportButtonOnAnExhaustedRegister() {
@@ -755,7 +758,6 @@ public class CampListenerTest {
         BuriedFind find = new BuriedFind(); find.setId(UUID.randomUUID()); find.setArtifactId("pot"); find.setState(state); return find;
     }
     private static List<String> messages(PlayerMock player) {
-        List<String> messages = new ArrayList<>(); String message;
-        while ((message = player.nextMessage()) != null) messages.add(message); return messages;
+        return Said.lines(player);
     }
 }

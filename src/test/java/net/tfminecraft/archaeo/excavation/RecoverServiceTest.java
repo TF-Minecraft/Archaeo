@@ -1,5 +1,6 @@
 package net.tfminecraft.archaeo.excavation;
 
+import net.tfminecraft.archaeo.Said;
 import net.tfminecraft.archaeo.config.*;
 import net.tfminecraft.archaeo.events.FindRecoveredEvent;
 import net.tfminecraft.archaeo.item.BrushItem;
@@ -43,6 +44,7 @@ import static org.junit.Assert.*;
 import static org.mockito.Mockito.*;
 
 public class RecoverServiceTest {
+    @org.junit.Rule public final Said said = new Said();
     private RecordingServer server;
     private World world;
     private SiteRepository sites;
@@ -161,7 +163,7 @@ public class RecoverServiceTest {
         net.tfminecraft.archaeo.CharacterTestSupport.setDirector(site, UUID.randomUUID());
         service.begin(player, target);
         service.begin(player, target);
-        verify(player, times(1)).sendMessage("You are not authorised to work on this excavation.");
+        Said.once(player, "You are not authorised to work on this excavation.");
         assertTrue(find.getBrushRemaining().isEmpty());
         Player worker = mock(Player.class);
         when(worker.getUniqueId()).thenReturn(UUID.randomUUID());
@@ -169,7 +171,7 @@ public class RecoverServiceTest {
         site.getExcavators().add(net.tfminecraft.archaeo.CharacterTestSupport.actor(site, worker.getUniqueId()));
         site.assignRole(worker.getUniqueId(), SiteRole.EXCAVATOR);
         service.begin(worker, target);
-        verify(worker).sendMessage("Your role does not lift pieces on this excavation.");
+        Said.once(worker, "Your role does not lift pieces on this excavation.");
         assertTrue(find.getBrushRemaining().isEmpty());
     }
 
@@ -177,7 +179,7 @@ public class RecoverServiceTest {
     public void hiddenTerminalCleanedAndMissingFillCellsCannotBeBrushed() {
         find.setState(FindState.HIDDEN);
         service.begin(player, target);
-        verify(player).sendMessage("The shape is not fully free.");
+        Said.once(player, "The shape is not fully free.");
         for (FindState state : List.of(FindState.LOST, FindState.RECOVERED)) {
             find.setState(state);
             service.begin(player, target);
@@ -279,7 +281,7 @@ public class RecoverServiceTest {
         ticks(3);
         assertEquals(Integer.valueOf(6), find.brushRemaining(cell(8)));
         assertTrue(find.getCleanedCells().isEmpty());
-        verify(player).sendMessage("You are not authorised to work on this excavation.");
+        Said.once(player, "You are not authorised to work on this excavation.");
     }
 
     @Test
@@ -342,7 +344,7 @@ public class RecoverServiceTest {
         verify(recoveredItems).create(template, site, find, playerId, "Intact", false, catalogs);
         assertSame(player, events.getFirst().getPlayer());
         assertEquals(Material.BRICK, events.getFirst().getFind().getType());
-        verify(player).sendMessage(contains("Recovered:"));
+        Said.once(player, "Recovered:");
         ticks(10);
         assertEquals(1, events.size());
     }
@@ -360,7 +362,7 @@ public class RecoverServiceTest {
         assertEquals(Material.WATER, world.getBlockAt(9, 40, 8).getType());
         verify(recoveredItems).create(eq(template), eq(site), eq(find), eq(playerId),
                 anyString(), eq(true), eq(catalogs));
-        verify(player).sendMessage(contains("disturbed before the dig · hurt while digging"));
+        Said.once(player, "disturbed before the dig · hurt while digging");
     }
 
     @Test
@@ -373,7 +375,7 @@ public class RecoverServiceTest {
         assertEquals(1, site.getRecoveredCount());
         assertTrue(events.isEmpty());
         verifyNoInteractions(recoveredItems);
-        verify(player).sendMessage("Recovered a find, but its template is missing from the catalog.");
+        Said.once(player, "Recovered a find, but its template is missing from the catalog.");
     }
 
     @Test
@@ -688,7 +690,7 @@ public class RecoverServiceTest {
         ticks(8);
         assertEquals(FindState.RECOVERED, find.getState());
         verify(recoveredItems).create(eq(template), eq(site), eq(find), eq(playerId), eq(""), eq(true), eq(catalogs));
-        verify(player).sendMessage("Recovered: " + find.publicNumber(site)
+        Said.once(player, "Recovered: " + find.publicNumber(site)
                 + " · Clay pot · 33% · disturbed before the dig · hurt while digging");
     }
 
@@ -698,10 +700,10 @@ public class RecoverServiceTest {
         find.setState(FindState.PARTIAL);
         service.begin(player, target);
         now.addAndGet(2999); service.begin(player, target);
-        verify(player, times(1)).sendMessage("The shape is not fully free.");
+        Said.once(player, "The shape is not fully free.");
         now.addAndGet(1);
         service.begin(player, target);
-        verify(player, times(2)).sendMessage("The shape is not fully free.");
+        Said.times(2, player, "The shape is not fully free.");
         assertTrue(find.getBrushRemaining().isEmpty());
     }
 

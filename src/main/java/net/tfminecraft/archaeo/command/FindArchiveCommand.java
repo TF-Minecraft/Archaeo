@@ -1,5 +1,6 @@
 package net.tfminecraft.archaeo.command;
 
+import net.tfminecraft.archaeo.Texts;
 import net.tfminecraft.archaeo.config.ArtifactTemplate;
 import net.tfminecraft.archaeo.config.CatalogRegistry;
 import net.tfminecraft.archaeo.item.RecoveredFindItem;
@@ -47,7 +48,7 @@ final class FindArchiveCommand {
 
     private void list(CommandSender sender, String[] args) {
         if (args.length < 3 || args.length > 4) {
-            sender.sendMessage("Usage: /archaeo find list <#serial> [page]");
+            Texts.usage(sender, "staff.usage-one", "usage", "/archaeo find list <#serial> [page]");
             return;
         }
         Site site = site(sender, args[2]);
@@ -57,17 +58,17 @@ final class FindArchiveCommand {
         int pages = Math.max(1, (finds.size() + PAGE_SIZE - 1) / PAGE_SIZE);
         int page = args.length == 4 ? positiveInt(args[3]) : 1;
         if (page < 1 || page > pages) {
-            sender.sendMessage("Page must be between 1 and " + pages + ".");
+            Texts.error(sender, "staff.page-range", "pages", pages);
             return;
         }
-        sender.sendMessage("Recovered finds in " + site.displayLabel() + " (page " + page + "/" + pages + "):");
+        Texts.list(sender, "staff.find.list", "site", site.displayLabel(), "page", page, "pages", pages);
         finds.stream().skip((long) (page - 1) * PAGE_SIZE).limit(PAGE_SIZE).forEach(find -> {
-            sender.sendMessage("  " + find.getFindNumber() + " · " + find.getArtifactId()
-                    + " · " + find.publicNumber(site));
+            Texts.list(sender, "staff.find.row", "index", find.getFindNumber(), "artifact", find.getArtifactId(),
+                    "number", find.publicNumber(site));
             mapping(sender, find);
         });
-        if (finds.isEmpty()) sender.sendMessage("No recovered finds in this ruin.");
-        sender.sendMessage("Inspect: /archaeo find info #" + site.getSerial() + " <number|uuid>");
+        if (finds.isEmpty()) Texts.list(sender, "staff.find.none");
+        Texts.list(sender, "staff.find.inspect", "serial", site.getSerial());
     }
 
     private void info(CommandSender sender, String[] args) {
@@ -78,15 +79,15 @@ final class FindArchiveCommand {
             Site site = siteId == null ? null : sites.findById(siteId).orElse(null);
             BuriedFind find = site == null ? null : site.findById(findId).orElse(null);
             if (find == null) {
-                sender.sendMessage("Hold a recovered Archaeo piece with an existing excavation record.");
+                Texts.error(sender, "staff.find.hold-piece");
                 return;
             }
             describe(sender, site, find);
-            sender.sendMessage("Held material: " + held.getType().name());
+            Texts.list(sender, "staff.find.held", "material", held.getType().name());
             return;
         }
         if (args.length != 4) {
-            sender.sendMessage("Usage: /archaeo find info [<#serial> <number|uuid>] (no arguments: main hand)");
+            Texts.usage(sender, "staff.usage-find-info");
             return;
         }
         Site site = site(sender, args[2]);
@@ -97,7 +98,7 @@ final class FindArchiveCommand {
 
     private void delete(CommandSender sender, String[] args) {
         if (args.length < 4 || args.length > 5 || (args.length == 5 && !"confirm".equalsIgnoreCase(args[4]))) {
-            sender.sendMessage("Usage: /archaeo find delete <#serial> <number|uuid> confirm");
+            Texts.usage(sender, "staff.usage-one", "usage", "/archaeo find delete <#serial> <number|uuid> confirm");
             return;
         }
         Site site = site(sender, args[2]);
@@ -105,17 +106,16 @@ final class FindArchiveCommand {
         BuriedFind find = find(sender, site, args[3]);
         if (find == null) return;
         if (find.getState() != FindState.RECOVERED) {
-            sender.sendMessage("Only recovered finds can be deleted; buried and lost finds are unchanged.");
+            Texts.error(sender, "staff.find.delete-only-recovered");
             return;
         }
         if (site.isOwnershipHeld()) {
-            sender.sendMessage("This excavation record is held for ownership review and cannot be changed.");
+            Texts.error(sender, "staff.find.delete-held");
             return;
         }
         if (args.length == 4) {
             describe(sender, site, find);
-            sender.sendMessage("Delete this piece and its archive row: /archaeo find delete #"
-                    + site.getSerial() + " " + find.getId() + " confirm");
+            Texts.warning(sender, "staff.find.delete-confirm", "serial", site.getSerial(), "id", find.getId());
             return;
         }
         String number = find.publicNumber(site);
@@ -123,21 +123,18 @@ final class FindArchiveCommand {
         try {
             backup = purge.eraseFind(site, find);
         } catch (RuntimeException failure) {
-            sender.sendMessage("Find deletion failed: " + failure.getMessage());
-            sender.sendMessage("Check /archaeo find info #" + site.getSerial() + " " + find.getId()
-                    + " before retrying; physical cleanup may be incomplete.");
+            Texts.error(sender, "staff.find.delete-failed", "reason", failure.getMessage(),
+                    "serial", site.getSerial(), "id", find.getId());
             return;
         }
-        sender.sendMessage("Deleted " + number + " (" + find.getId() + ") from " + site.displayLabel() + ".");
-        sender.sendMessage("Dossier backup: " + backup);
-        sender.sendMessage("Matching items removed from online players and loaded locations."
-                + " Offline inventories, unloaded chunks, and previously printed books are not edited.");
+        Texts.staff(sender, "staff.find.deleted", "number", number, "id", find.getId(),
+                "site", site.displayLabel(), "backup", backup);
     }
 
     /** Rebuilds a confirmed missing physical piece from its existing archive row. */
     private void restore(CommandSender sender, String[] args) {
         if (args.length < 5 || args.length > 6 || (args.length == 6 && !"confirm".equalsIgnoreCase(args[5]))) {
-            sender.sendMessage("Usage: /archaeo find restore <#serial> <number|uuid> <player> confirm");
+            Texts.usage(sender, "staff.usage-one", "usage", "/archaeo find restore <#serial> <number|uuid> <player> confirm");
             return;
         }
         Site site = site(sender, args[2]);
@@ -145,35 +142,34 @@ final class FindArchiveCommand {
         BuriedFind find = find(sender, site, args[3]);
         if (find == null) return;
         if (find.getState() != FindState.RECOVERED) {
-            sender.sendMessage("Only an already recovered find can be restored.");
+            Texts.error(sender, "staff.find.restore-only-recovered");
             return;
         }
         if (site.isOwnershipHeld()) {
-            sender.sendMessage("This excavation record is held for ownership review and cannot be restored.");
+            Texts.error(sender, "staff.find.restore-held");
             return;
         }
         Player target = Bukkit.getPlayerExact(args[4]);
         if (target == null) {
-            sender.sendMessage("Player not online: " + args[4]);
+            Texts.error(sender, "staff.player-offline", "player", args[4]);
             return;
         }
         ArtifactTemplate template = catalogs.artifact(find.getArtifactId());
         if (template == null || find.getItem() == null) {
-            sender.sendMessage("The original item or artifact definition is missing; restoration was refused.");
+            Texts.error(sender, "staff.find.restore-missing");
             return;
         }
         if (args.length == 5) {
             describe(sender, site, find);
-            sender.sendMessage("Restore only if the physical item was lost or consumed. Offline inventories and stored copies are not checked.");
-            sender.sendMessage("Restore this same piece to " + target.getName() + ": /archaeo find restore #"
-                    + site.getSerial() + " " + find.getId() + " " + target.getName() + " confirm");
+            Texts.warning(sender, "staff.find.restore-confirm", "player", target.getName(),
+                    "serial", site.getSerial(), "id", find.getId());
             return;
         }
         for (Player online : Bukkit.getOnlinePlayers()) {
             if (hasFind(online.getInventory().getContents(), find)
                     || hasFind(online.getEnderChest().getContents(), find)
                     || recovered.isThisFind(online.getItemOnCursor(), find.getId())) {
-                sender.sendMessage("An online player already holds this find; restoration was refused.");
+                Texts.error(sender, "staff.find.restore-duplicate");
                 return;
             }
         }
@@ -186,15 +182,14 @@ final class FindArchiveCommand {
             }
         }
         if (slot < 0) {
-            sender.sendMessage("The recipient needs an empty inventory slot; nothing was restored.");
+            Texts.error(sender, "staff.find.restore-full");
             return;
         }
         String grade = catalogs.pick().conservation().gradeLabel(find.getConservation());
         ItemStack stack = recovered.create(template, site, find, find.getRecoveredBy(), grade,
                 find.isFieldDamaged(), catalogs);
         target.getInventory().setItem(slot, stack);
-        sender.sendMessage("Restored " + find.publicNumber(site) + " to " + target.getName()
-                + " with its original UUID, condition, and history.");
+        Texts.staff(sender, "staff.find.restored", "number", find.publicNumber(site), "player", target.getName());
     }
 
     private boolean hasFind(ItemStack[] contents, BuriedFind find) {
@@ -205,33 +200,33 @@ final class FindArchiveCommand {
     }
 
     private void describe(CommandSender sender, Site site, BuriedFind find) {
-        sender.sendMessage("Find " + find.publicNumber(site) + " · ruin " + site.displayLabel());
-        sender.sendMessage("UUID: " + find.getId());
-        sender.sendMessage("Artifact: " + find.getArtifactId() + " · state: " + find.getState()
-                + " · conservation: " + find.getConservation() + "%");
+        Texts.list(sender, "staff.find.info", "number", find.publicNumber(site), "site", site.displayLabel(),
+                "id", find.getId(), "artifact", find.getArtifactId(), "state", find.getState(),
+                "conservation", find.getConservation());
         mapping(sender, find);
-        sender.sendMessage("Recovered by: " + find.getRecoveredBy() + " · at: " + find.getRecoveredAt());
+        Texts.list(sender, "staff.find.recovered", "player", find.getRecoveredBy(), "time", find.getRecoveredAt());
     }
 
     private void mapping(CommandSender sender, BuriedFind find) {
         ArtifactTemplate template = catalogs.artifact(find.getArtifactId());
         String stored = find.getItem();
-        sender.sendMessage("  Stored item: " + (stored == null || stored.isBlank() ? "not recorded (legacy find)" : stored));
+        Texts.list(sender, "staff.find.stored", "item",
+                stored == null || stored.isBlank() ? Texts.word("staff.find.stored-unknown") : stored);
         if (template == null) {
-            sender.sendMessage("  Current item: artifact ID is absent from artifacts.yml; choose a replacement manually.");
+            Texts.list(sender, "staff.find.current-missing");
             return;
         }
-        sender.sendMessage("  Current item(s): " + template.items().stream()
+        Texts.list(sender, "staff.find.current", "items", template.items().stream()
                 .map(ref -> ref.commandToken()).collect(Collectors.joining(", ")));
         if (stored != null && !stored.isBlank() && !template.offers(stored)) {
-            sender.sendMessage("  Stored item is outside the current pool; giving this artifact uses the current pool.");
+            Texts.list(sender, "staff.find.outside-pool");
         }
     }
 
     private Site site(CommandSender sender, String token) {
         int serial = positiveInt(token.startsWith("#") ? token.substring(1) : token);
         Site site = serial < 1 ? null : sites.findBySerial(serial).orElse(null);
-        if (site == null) sender.sendMessage("Unknown ruin serial. Use #12, for example.");
+        if (site == null) Texts.error(sender, "staff.find.unknown-serial");
         return site;
     }
 
@@ -241,7 +236,7 @@ final class FindArchiveCommand {
         if (number > 0) {
             List<BuriedFind> matches = site.getFinds().stream().filter(find -> find.getFindNumber() == number).toList();
             if (matches.size() > 1) {
-                sender.sendMessage("Several finds share that inventory number; use the full UUID.");
+                Texts.error(sender, "staff.find.same-number");
                 return null;
             }
             if (matches.size() == 1) found = matches.getFirst();
@@ -252,7 +247,7 @@ final class FindArchiveCommand {
                 // Require a full UUID or an inventory number, never an artifact type shared by many pieces.
             }
         }
-        if (found == null) sender.sendMessage("No such find in this ruin. Use /archaeo find list #" + site.getSerial() + ".");
+        if (found == null) Texts.error(sender, "staff.find.unknown", "serial", site.getSerial());
         return found;
     }
 
@@ -291,10 +286,6 @@ final class FindArchiveCommand {
     }
 
     static void usage(CommandSender sender) {
-        sender.sendMessage("Usage: /archaeo find spawn [artifact] [size]");
-        sender.sendMessage("       /archaeo find list <#serial> [page]");
-        sender.sendMessage("       /archaeo find info [<#serial> <number|uuid>]");
-        sender.sendMessage("       /archaeo find delete <#serial> <number|uuid> confirm");
-        sender.sendMessage("       /archaeo find restore <#serial> <number|uuid> <player> confirm");
+        Texts.usage(sender, "staff.usage-find");
     }
 }

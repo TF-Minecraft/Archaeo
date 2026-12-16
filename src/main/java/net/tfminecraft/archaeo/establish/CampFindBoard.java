@@ -1,5 +1,7 @@
 package net.tfminecraft.archaeo.establish;
 
+import net.tfminecraft.archaeo.Texts;
+import net.kyori.adventure.text.Component;
 import net.tfminecraft.archaeo.config.ArtifactTemplate;
 import net.tfminecraft.archaeo.config.CatalogRegistry;
 import net.tfminecraft.archaeo.item.RecoveredFindItem;
@@ -8,15 +10,12 @@ import net.tfminecraft.archaeo.model.FindInterpretation;
 import net.tfminecraft.archaeo.model.FindState;
 import net.tfminecraft.archaeo.model.Site;
 import org.bukkit.Bukkit;
-import org.bukkit.ChatColor;
 import org.bukkit.Material;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.Inventory;
 import org.bukkit.inventory.InventoryHolder;
 import org.bukkit.inventory.ItemStack;
-import org.bukkit.inventory.meta.ItemMeta;
 
-import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 
@@ -101,12 +100,12 @@ public final class CampFindBoard implements InventoryHolder {
         }
         ArtifactTemplate template = catalogs.artifact(find.getArtifactId());
         String number = find.publicNumber(site);
-        String title = number == null ? "Find" : number;
+        String title = number == null ? Texts.word("find-menu.no-number") : number;
         if (title.length() > 32) {
             title = title.substring(0, 32);
         }
-        inventory = Bukkit.createInventory(this, 27, title);
-        ItemStack filler = named(Material.GRAY_STAINED_GLASS_PANE, " ");
+        inventory = Bukkit.createInventory(this, 27, Texts.menuTitle("find-menu.title", "number", title));
+        ItemStack filler = Texts.filler();
         for (int slot = 0; slot < 27; slot++) {
             inventory.setItem(slot, filler);
         }
@@ -114,17 +113,9 @@ public final class CampFindBoard implements InventoryHolder {
         inventory.setItem(SLOT_PROVENIENCE, provenienceItem(player, site, find));
         inventory.setItem(SLOT_CONDITION, conditionItem(find));
         inventory.setItem(SLOT_READINGS, readingsItem(find));
-        if (museum) {
-            inventory.setItem(SLOT_BACK, named(
-                    Material.BARRIER,
-                    ChatColor.WHITE + "Close",
-                    ChatColor.GRAY + "Leave the plaque."));
-        } else {
-            inventory.setItem(SLOT_BACK, named(
-                    Material.BARRIER,
-                    ChatColor.WHITE + "Back",
-                    ChatColor.GRAY + "Return to the finds register."));
-        }
+        inventory.setItem(SLOT_BACK, museum
+                ? Texts.button(Material.BARRIER, "close", "find-menu.leave")
+                : Texts.button(Material.BARRIER, "back", "find-menu.back"));
         net.tfminecraft.archaeo.ownership.CharacterActors.open(player, inventory);
     }
 
@@ -138,23 +129,22 @@ public final class CampFindBoard implements InventoryHolder {
      */
     private ItemStack identityItem(ArtifactTemplate template, BuriedFind find, String number) {
         String name = find.shownName(template == null ? null : template.displayName());
-        List<String> lore = new ArrayList<>();
-        lore.add(ChatColor.GOLD + (number == null ? "—" : number));
-        lore.add(ChatColor.AQUA + find.catalogStatusLabel());
+        List<Component> lines = Texts.lines("find-menu.find",
+                "find", name, "number", number == null ? "—" : number, "status", find.catalogStatusLabel());
         if (template != null && RecoveredFindItem.conditionKnown(find)) {
-            lore.add(ChatColor.GRAY + "Material: " + ChatColor.WHITE
-                    + catalogs.materialDisplayName(template.material()));
+            lines.addAll(Texts.lines("find-menu.material",
+                    "material", catalogs.materialDisplayName(template.material())));
         }
         if (find.hasFieldSketch() && template != null) {
-            lore.add(catalogs.rarityLoreLine(template));
+            lines.add(Texts.itemLine(catalogs.rarityLoreLine(template)));
         }
         if (!museum) {
             String hint = RecoveredFindItem.nextCabinetHint(template, find, catalogs);
             if (hint != null) {
-                lore.add(hint);
+                lines.add(Texts.itemLine(hint));
             }
         }
-        return named(Material.NAME_TAG, ChatColor.WHITE + name, lore.toArray(String[]::new));
+        return Texts.icon(Material.NAME_TAG, lines);
     }
 
     /**
@@ -164,12 +154,8 @@ public final class CampFindBoard implements InventoryHolder {
      * @return provenience card
      */
     private static ItemStack provenienceItem(Player player, Site site, BuriedFind find) {
-        List<String> lore = new ArrayList<>();
-        lore.add(ChatColor.GRAY + "Excavation: " + ChatColor.WHITE + RecoveredFindItem.siteName(site));
-        lore.add(ChatColor.GRAY + "Stratum: " + ChatColor.WHITE + find.getStratumId());
-        lore.add(ChatColor.GRAY + "Recovered by: " + ChatColor.WHITE
-                + CampNames.of(player, find.getRecoveredBy()));
-        return named(Material.MAP, ChatColor.GOLD + "Provenience", lore.toArray(String[]::new));
+        return Texts.icon(Material.MAP, Texts.lines("find-menu.provenience", "site", RecoveredFindItem.siteName(site),
+                "stratum", find.getStratumId(), "player", CampNames.of(player, find.getRecoveredBy())));
     }
 
     /**
@@ -178,24 +164,24 @@ public final class CampFindBoard implements InventoryHolder {
      */
     private ItemStack conditionItem(BuriedFind find) {
         String grade = catalogs.pick().conservation().gradeLabel(find.getConservation());
-        List<String> lore = new ArrayList<>();
+        List<Component> lines = Texts.lines("find-menu.condition");
         if (RecoveredFindItem.conditionKnown(find)) {
-            lore.add(ChatColor.GRAY + "Conservation: " + ChatColor.WHITE + find.getConservation() + "%"
-                    + (grade.isBlank() ? "" : ChatColor.GRAY + " · " + grade));
+            lines.addAll(Texts.lines(grade.isBlank() ? "find-menu.conservation" : "find-menu.conservation-graded",
+                    "conservation", find.getConservation(), "grade", grade));
         } else {
             // Register rows have left the cut, so a piece that is neither cleaned nor lost is recovered.
-            lore.add(ChatColor.DARK_GRAY + "Clean the piece to read its condition.");
+            lines.addAll(Texts.lines("find-menu.condition-unknown"));
         }
         if (find.isDisturbedBeforeDig()) {
-            lore.add(ChatColor.GOLD + "Disturbed before the dig");
+            lines.addAll(Texts.lines("find-menu.disturbed"));
         }
         if (find.isFieldDamaged()) {
-            lore.add(ChatColor.RED + "Hurt while digging");
+            lines.addAll(Texts.lines("find-menu.hurt"));
         }
         if (find.getState() == FindState.LOST) {
-            lore.add(ChatColor.RED + "Nothing could be recovered.");
+            lines.addAll(Texts.lines("find-menu.lost"));
         }
-        return named(Material.SPYGLASS, ChatColor.GOLD + "Condition", lore.toArray(String[]::new));
+        return Texts.icon(Material.SPYGLASS, lines);
     }
 
     /**
@@ -203,32 +189,15 @@ public final class CampFindBoard implements InventoryHolder {
      * @return readings card
      */
     private ItemStack readingsItem(BuriedFind find) {
-        List<String> lore = new ArrayList<>();
+        List<Component> lines = Texts.lines("find-menu.readings");
         if (find.getInterpretations().isEmpty()) {
-            lore.add(ChatColor.DARK_GRAY + "No readings yet.");
-            return named(Material.WRITABLE_BOOK, ChatColor.WHITE + "Readings", lore.toArray(String[]::new));
+            lines.addAll(Texts.lines("find-menu.no-readings"));
+            return Texts.icon(Material.WRITABLE_BOOK, lines);
         }
         for (FindInterpretation reading : find.getInterpretations()) {
-            lore.add(ChatColor.WHITE + RecoveredFindItem.readingPhrase(reading, catalogs));
-            lore.add(ChatColor.GRAY + "  " + CampNames.of(null, reading.author()));
+            lines.addAll(Texts.lines("find-menu.reading", "reading", RecoveredFindItem.readingPhrase(reading, catalogs),
+                    "player", CampNames.of(null, reading.author())));
         }
-        return named(Material.WRITTEN_BOOK, ChatColor.GOLD + "Readings", lore.toArray(String[]::new));
-    }
-
-    /**
-     * @param material icon
-     * @param name display name
-     * @param lore extra lines
-     * @return stack
-     */
-    private static ItemStack named(Material material, String name, String... lore) {
-        ItemStack stack = new ItemStack(material);
-        ItemMeta meta = stack.getItemMeta();
-        meta.setDisplayName(name);
-        if (lore.length > 0) {
-            meta.setLore(List.of(lore));
-        }
-        stack.setItemMeta(meta);
-        return stack;
+        return Texts.icon(Material.WRITTEN_BOOK, lines);
     }
 }

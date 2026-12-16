@@ -1,5 +1,6 @@
 package net.tfminecraft.archaeo.establish;
 
+import net.tfminecraft.archaeo.Texts;
 import net.tfminecraft.archaeo.item.BrushItem;
 import net.tfminecraft.archaeo.item.EstablishItem;
 import net.tfminecraft.archaeo.config.CatalogRegistry;
@@ -443,7 +444,7 @@ public class CampListener implements Listener {
             closeForSite.remove(player.getUniqueId());
             inviteForSite.put(player.getUniqueId(), site.getId());
             inviteSessions.put(player.getUniqueId(), net.tfminecraft.archaeo.ownership.CharacterActors.session(player).orElseThrow());
-            player.sendMessage("Type the player name in chat, or type cancel.");
+            Texts.prompt(player, "camp.staff.ask");
         }
     }
 
@@ -598,16 +599,16 @@ public class CampListener implements Listener {
      */
     private void fileStationReading(Player player, Site site, CampIdentifyBoard board, String optionId) {
         if (!site.mayCatalog(net.tfminecraft.archaeo.ownership.CharacterActors.id(site, player))) {
-            player.sendMessage("You are not authorised to write this record.");
+            Texts.error(player, "cabinet.not-authorised");
             return;
         }
         BuriedFind find = site.findById(board.findId()).orElse(null);
         if (find == null || find.getState() != FindState.RECOVERED) {
-            player.sendMessage("That find cannot be identified.");
+            Texts.error(player, "cabinet.cannot-identify");
             return;
         }
         if (!recoveredItem.isInMainHand(player, find.getId())) {
-            player.sendMessage("Keep the artifact in your hand.");
+            Texts.error(player, "cabinet.keep-in-hand");
             return;
         }
         if (!find.addInterpretation(new FindInterpretation(
@@ -615,7 +616,7 @@ public class CampListener implements Listener {
                 optionId,
                 player.getUniqueId(),
                 Instant.now()))) {
-            player.sendMessage("That question already has an answer.");
+            Texts.error(player, "cabinet.answered");
             reopenIdentify(player, site, board);
             return;
         }
@@ -627,7 +628,7 @@ public class CampListener implements Listener {
         sites.save(site);
         CabinetCues.signedReading(player);
         if (catalogs.nextOpenType(find) == null) {
-            player.sendMessage("The record on this piece is complete.");
+            Texts.info(player, "cabinet.complete");
             CabinetCues.complete(plugin, player);
             return;
         }
@@ -651,16 +652,16 @@ public class CampListener implements Listener {
      */
     private void issueReport(Player player, Site site) {
         if (!site.isDirector(net.tfminecraft.archaeo.ownership.CharacterActors.id(site, player))) {
-            player.sendMessage("Only the director may issue the report.");
+            Texts.error(player, "camp.report.director-only");
             return;
         }
         if (site.getStatus() != SiteStatus.EXHAUSTED) {
-            player.sendMessage("The report is issued when the cut is closed.");
+            Texts.error(player, "camp.report.too-early");
             return;
         }
         player.closeInventory();
         giveStack(player, reportBook.create(player, site, catalogs));
-        player.sendMessage("Issued a signed report for " + site.publicName() + ".");
+        Texts.success(player, "camp.report.issued", "site", site.publicName());
     }
 
     /**
@@ -672,15 +673,15 @@ public class CampListener implements Listener {
      */
     private void dismissWorker(Player player, Site site, UUID member) {
         if (!site.revokeExcavator(member)) {
-            player.sendMessage("The director cannot be removed.");
+            Texts.error(player, "camp.staff.director-stays");
             return;
         }
         sites.save(site);
-        player.sendMessage("Removed " + CampNames.of(player, member) + " from the excavation staff.");
+        Texts.success(player, "camp.staff.removed", "player", CampNames.of(player, member));
         var ref=site.getActorRefs().get(member);
         Player online = ref==null?null:player.getServer().getPlayer(ref.ownerId());
         if (online != null&&ref.equals(net.tfminecraft.archaeo.ownership.CharacterActors.session(online).map(s->s.ref()).orElse(null))) {
-            online.sendMessage("You may no longer work on " + site.publicName() + ".");
+            Texts.info(online, "camp.staff.you-were-removed", "site", site.publicName());
         }
         openStaff(player, site, true);
     }
@@ -700,13 +701,13 @@ public class CampListener implements Listener {
             return;
         }
         sites.save(site);
-        player.sendMessage(CampNames.of(player, member) + " is now "
-                + role.displayName() + " on " + site.publicName() + ".");
+        Texts.success(player, "camp.staff.role-set", "player", CampNames.of(player, member),
+                "role", Texts.role(role), "site", site.publicName());
         var ref=site.getActorRefs().get(member);
         Player online = ref==null?null:player.getServer().getPlayer(ref.ownerId());
         if (online != null&&ref.equals(net.tfminecraft.archaeo.ownership.CharacterActors.session(online).map(s->s.ref()).orElse(null))) {
-            online.sendMessage("You are now " + role.displayName() + " on " + site.publicName()
-                    + ". " + role.duty());
+            Texts.info(online, "camp.staff.your-role", "role", Texts.role(role), "site", site.publicName(),
+                    "duty", Texts.duty(role));
         }
         new CampWorkerBoard(site.getId(), member, true).open(player, site);
     }
@@ -811,29 +812,28 @@ public class CampListener implements Listener {
             return;
         }
         if (raw.equalsIgnoreCase("cancel")) {
-            player.sendMessage("Add worker cancelled.");
+            Texts.info(player, "camp.staff.cancelled");
             return;
         }
         Site site = sites.findById(siteId).orElse(null);
         if (site == null || !site.isCampLocked() || !site.isDirector(net.tfminecraft.archaeo.ownership.CharacterActors.id(site, player))) {
-            player.sendMessage("That excavation is no longer yours to staff.");
+            Texts.error(player, "camp.staff.not-yours");
             return;
         }
         var target = net.tfminecraft.archaeo.ownership.CharacterActors.invited(raw).orElse(null);
         if (target == null) {
-            player.sendMessage("No unique character by that name is known here. Use a character name or UUID.");
+            Texts.error(player, "camp.staff.unknown");
             inviteForSite.put(player.getUniqueId(), siteId);
             return;
         }
         if (site.isDirector(target.characterId()) || site.getExcavators().contains(target.characterId())) {
-            player.sendMessage(CampNames.of(player, target.characterId()) + " is already on the staff.");
+            Texts.info(player, "camp.staff.already", "player", CampNames.of(player, target.characterId()));
             openStaff(player, site, true);
             return;
         }
         int cap = catalogs.establish().maxStaff();
         if (CampNames.roster(site).size() >= cap) {
-            player.sendMessage("This excavation already has " + cap
-                    + (cap == 1 ? " person" : " people") + " on the staff.");
+            Texts.error(player, cap == 1 ? "camp.staff.full" : "camp.staff.full-many", "count", cap);
             openStaff(player, site, true);
             return;
         }
@@ -841,10 +841,10 @@ public class CampListener implements Listener {
         site.grantExcavator(target.characterId());
         sites.save(site);
         String added = CampNames.of(player, target.characterId());
-        player.sendMessage("Added " + added + " to the excavation staff.");
+        Texts.success(player, "camp.staff.added", "player", added);
         Player online = player.getServer().getPlayer(target.ownerId());
         if (online != null) {
-            online.sendMessage("You may now excavate " + site.publicName() + ".");
+            Texts.info(online, "camp.staff.you-were-added", "site", site.publicName());
         }
         openStaff(player, site, true);
     }
@@ -868,7 +868,7 @@ public class CampListener implements Listener {
     public void openBoard(Player player, Site site) {
         World world = plugin.getServer().getWorld(site.getWorldName());
         if (world == null) {
-            player.sendMessage("The excavation world is not loaded.");
+            Texts.error(player, "general.world-not-loaded");
             return;
         }
         handPick.ensureJornada(site, world);
@@ -891,11 +891,10 @@ public class CampListener implements Listener {
         closeSessions.put(player.getUniqueId(), net.tfminecraft.archaeo.ownership.CharacterActors.session(player).orElseThrow());
         int percent = site.completionPercent();
         if (site.isUnfinishedCut()) {
-            player.sendMessage("This excavation is " + percent
-                    + "% complete. Type confirm to close the camp, or type cancel.");
+            Texts.prompt(player, "camp.close.ask-unfinished", "percent", percent);
             return;
         }
-        player.sendMessage("Type confirm to close the camp. The record will move to a field book. Type cancel to keep it.");
+        Texts.prompt(player, "camp.close.ask");
     }
 
     /**
@@ -911,17 +910,17 @@ public class CampListener implements Listener {
             return;
         }
         if (raw.equalsIgnoreCase("cancel")) {
-            player.sendMessage("Close cancelled.");
+            Texts.info(player, "camp.close.cancelled");
             return;
         }
         if (!raw.equalsIgnoreCase("confirm")) {
             closeForSite.put(player.getUniqueId(), siteId);
-            player.sendMessage("Type confirm to close the camp, or type cancel.");
+            Texts.prompt(player, "camp.close.ask-again");
             return;
         }
         Site site = sites.findById(siteId).orElse(null);
         if (site == null || !canCloseCamp(player, site)) {
-            player.sendMessage("That excavation can no longer be closed.");
+            Texts.error(player, "camp.close.gone");
             return;
         }
         campClosure.close(player, site);
@@ -943,7 +942,7 @@ public class CampListener implements Listener {
         UUID siteId = archiveBook.siteIdOf(stack);
         Site site = siteId == null ? null : sites.findById(siteId).orElse(null);
         if (site == null || !site.mayConsult()) {
-            player.sendMessage("That excavation record is missing.");
+            Texts.error(player, "general.record-missing");
             return true;
         }
         archiveBook.refresh(stack, site);

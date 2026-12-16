@@ -1,5 +1,10 @@
 package net.tfminecraft.archaeo.prospect;
 
+import net.tfminecraft.archaeo.Texts;
+import net.kyori.adventure.text.Component;
+import net.tfminecraft.tlibs.feedback.Channel;
+import net.tfminecraft.tlibs.feedback.Message;
+import net.tfminecraft.tlibs.feedback.MessageType;
 import net.tfminecraft.archaeo.config.CatalogRegistry;
 import net.tfminecraft.archaeo.config.InterestSettings;
 import net.tfminecraft.archaeo.config.ProspectSettings;
@@ -9,9 +14,6 @@ import net.tfminecraft.archaeo.model.ProspectResult;
 import net.tfminecraft.archaeo.model.Site;
 import net.tfminecraft.archaeo.model.SiteStatus;
 import net.tfminecraft.archaeo.site.SiteRepository;
-import net.md_5.bungee.api.ChatMessageType;
-import net.md_5.bungee.api.chat.TextComponent;
-import org.bukkit.ChatColor;
 import org.bukkit.Location;
 import org.bukkit.Sound;
 import org.bukkit.SoundCategory;
@@ -130,7 +132,7 @@ public class ProspectService {
                 .orElse(null);
         if (site == null || site.getStatus() != SiteStatus.HIDDEN) {
             armCooldown(player, 800);
-            player.sendMessage("Soil sample analysed. No archaeological traces here.");
+            Texts.info(player, "prospect.nothing");
             return;
         }
         net.tfminecraft.archaeo.ownership.CharacterActors.remember(site, player);
@@ -141,11 +143,11 @@ public class ProspectService {
         }
         BlockCell cell = new BlockCell(block.getX(), block.getY(), block.getZ());
         if (site.hasProspectSample(net.tfminecraft.archaeo.ownership.CharacterActors.id(site, player), cell)) {
-            player.sendMessage("You already sampled this spot. Try another point.");
+            Texts.denied(player, "prospect.same-spot");
             return;
         }
         if (tooClose(site, net.tfminecraft.archaeo.ownership.CharacterActors.id(site, player), cell)) {
-            player.sendMessage("Sample farther apart (" + settings.minSampleDistance() + " blocks).");
+            Texts.denied(player, "prospect.too-close", "blocks", settings.minSampleDistance());
             return;
         }
         startChannel(player, block, site, cell);
@@ -172,7 +174,9 @@ public class ProspectService {
             return;
         }
         armCooldown(player, 800);
-        player.sendMessage("That is not soil. Sample dirt, sand, gravel, or clay.");
+        Message refusal = Texts.get("prospect.not-soil", MessageType.DENIED);
+        // A running sample redraws the action bar every tick, so the refusal would never be seen there.
+        (channeling.containsKey(player.getUniqueId()) ? refusal.on(Channel.CHAT) : refusal).send(player);
     }
 
     /**
@@ -218,7 +222,7 @@ public class ProspectService {
                 return;
             }
             if (player.getLocation().distanceSquared(start) > 4.0) {
-                player.sendMessage("Sampling interrupted.");
+                Texts.error(player, "prospect.interrupted");
                 cancel(player);
                 return;
             }
@@ -297,20 +301,16 @@ public class ProspectService {
     private void sendResult(Player player, Site site, ProspectResult result, int count, int need) {
         player.playSound(player.getLocation(), Sound.BLOCK_GRAVEL_HIT, SoundCategory.PLAYERS, 0.6f, 1.1f);
         switch (result) {
-            case INSUFFICIENT -> player.sendMessage(
-                    "Soil sample analysed. Not enough traces yet. (" + count + "/" + need + ")");
-            case WEAK -> player.sendMessage(
-                    "Weak traces of human activity. Keep sampling other points. (" + count + "/" + need + ")");
-            case POSSIBLE -> player.sendMessage(
-                    "Possible archaeological site. One more distinct point should confirm it. ("
-                            + count + "/" + need + ")");
+            case INSUFFICIENT -> Texts.info(player, "prospect.not-enough", "count", count, "need", need);
+            case WEAK -> Texts.info(player, "prospect.weak", "count", count, "need", need);
+            case POSSIBLE -> Texts.info(player, "prospect.possible", "count", count, "need", need);
             case CONFIRMED -> {
                 player.playSound(player.getLocation(), Sound.ENTITY_EXPERIENCE_ORB_PICKUP, SoundCategory.PLAYERS, 0.7f, 1.2f);
                 sendConfirmed(player);
             }
         }
         if (result != ProspectResult.CONFIRMED && result != ProspectResult.INSUFFICIENT) {
-            player.sendMessage(ChatColor.DARK_GRAY + readingFlavor(site, player, count));
+            Texts.info(player, readingFlavor(site, player, count));
         }
     }
 
@@ -320,11 +320,11 @@ public class ProspectService {
      * @param site ruin
      * @param player scanner
      * @param sampleIndex which sample this is
-     * @return short English line
+     * @return message key of a short line
      */
     private String readingFlavor(Site site, Player player, int sampleIndex) {
         if (site.getInterest() == null) {
-            return "The reading is inconclusive.";
+            return "prospect.reading.unclear";
         }
         // The catalogue always holds every interest level (a failed reload keeps the old one).
         InterestSettings interest = catalogs.interest(site.getInterest());
@@ -335,12 +335,12 @@ public class ProspectService {
         }
         int reading = interest.baseWealth() + extra;
         if (reading >= 8) {
-            return "The soil feels unusually rich in remains.";
+            return "prospect.reading.rich";
         }
         if (reading >= 4) {
-            return "The soil holds a fair amount of cultural material.";
+            return "prospect.reading.fair";
         }
-        return "The soil holds only modest remains.";
+        return "prospect.reading.modest";
     }
 
     /**
@@ -349,7 +349,7 @@ public class ProspectService {
      * @param player scanner
      */
     private void sendConfirmed(Player player) {
-        player.sendMessage("Archaeological site confirmed. A camp can be established.");
+        Texts.success(player, "prospect.confirmed");
     }
 
     /**
@@ -386,12 +386,11 @@ public class ProspectService {
         int clamped = Math.min(total, Math.max(0, elapsed));
         int filled = (int) Math.round((clamped / (double) total) * width);
         filled = Math.min(width, Math.max(0, filled));
-        String bar = ChatColor.GREEN + "█".repeat(filled)
-                + ChatColor.DARK_GRAY + "█".repeat(width - filled);
         double remain = Math.max(0, total - clamped) / 20.0;
-        String line = ChatColor.WHITE + "Sampling " + bar
-                + ChatColor.GRAY + String.format(" %.1fs", remain);
-        player.spigot().sendMessage(ChatMessageType.ACTION_BAR, TextComponent.fromLegacyText(line));
+        Texts.get("prospect.progress", MessageType.PROGRESS,
+                "done", "█".repeat(filled),
+                "left", "█".repeat(width - filled),
+                "seconds", String.format("%.1f", remain)).send(player);
     }
 
     /**
@@ -400,7 +399,7 @@ public class ProspectService {
      * @param player scanner
      */
     private void clearActionBar(Player player) {
-        player.spigot().sendMessage(ChatMessageType.ACTION_BAR, TextComponent.fromLegacyText(""));
+        player.sendActionBar(Component.empty());
     }
 
     /**

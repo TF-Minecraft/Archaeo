@@ -1,5 +1,6 @@
 package net.tfminecraft.archaeo.excavation;
 
+import net.tfminecraft.archaeo.Said;
 import net.tfminecraft.archaeo.config.ArtifactTemplate;
 import net.tfminecraft.archaeo.config.CatalogRegistry;
 import net.tfminecraft.archaeo.model.BlockCell;
@@ -45,8 +46,6 @@ public class NeighborTracesTest {
     public void emptyNeighbourhoodProducesNoChatAndClearHud() {
         Map<String, Integer> counts = NeighborTraces.count(site, catalogs, origin);
         assertTrue(counts.isEmpty());
-        assertNull(NeighborTraces.chatLine(catalogs, counts));
-        assertEquals("clear", NeighborTraces.hudFragment(catalogs, counts));
         verifyNoInteractions(catalogs);
     }
 
@@ -108,11 +107,10 @@ public class NeighborTracesTest {
         when(catalogs.materialDisplayName("bone")).thenReturn("Bone");
         Map<String, Integer> counts = new LinkedHashMap<>();
         counts.put("ceramic", 2);
-        assertEquals("Traces of Ceramic: 2", NeighborTraces.chatLine(catalogs, counts));
-        assertEquals("Ceramic: 2", NeighborTraces.hudFragment(catalogs, counts));
+        assertEquals("Ceramic: 2", Said.plain(NeighborTraces.joined(catalogs, counts)));
         counts.put("bone", 1);
-        assertEquals("Traces of Ceramic: 2 · Bone: 1", NeighborTraces.chatLine(catalogs, counts));
-        assertEquals("Ceramic: 2 · Bone: 1", NeighborTraces.hudFragment(catalogs, counts));
+        assertEquals("Ceramic: 2 · Bone: 1", Said.plain(NeighborTraces.joined(catalogs, counts)));
+        assertEquals("Ceramic: 2 · Bone: 1", Said.plain(NeighborTraces.joined(catalogs, counts)));
     }
 
     private void artifact(String id, String material) {
