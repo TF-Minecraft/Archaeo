@@ -1,14 +1,13 @@
 package net.tfminecraft.archaeo.site;
 
+import net.tfminecraft.archaeo.Texts;
+import net.tfminecraft.tlibs.feedback.Message;
+import net.tfminecraft.tlibs.feedback.MessageType;
 import net.tfminecraft.archaeo.config.AutoRuinSettings;
 import net.tfminecraft.archaeo.config.CatalogRegistry;
 import net.tfminecraft.archaeo.config.InterestSettings;
 import net.tfminecraft.archaeo.model.InterestLevel;
 import net.tfminecraft.archaeo.model.Site;
-import net.md_5.bungee.api.chat.ClickEvent;
-import net.md_5.bungee.api.chat.HoverEvent;
-import net.md_5.bungee.api.chat.TextComponent;
-import net.md_5.bungee.api.chat.hover.content.Text;
 import org.bukkit.Chunk;
 import org.bukkit.Location;
 import org.bukkit.World;
@@ -562,18 +561,13 @@ public class RuinAutoSpawner implements Listener {
             return;
         }
         String permission = catalogs.staffPermission();
-        TextComponent prefix = new TextComponent(line + " ");
-        TextComponent tp = new TextComponent("[tp]");
-        tp.setColor(net.md_5.bungee.api.ChatColor.AQUA);
-        tp.setClickEvent(new ClickEvent(
-                ClickEvent.Action.RUN_COMMAND,
-                "/archaeo ruin tp #" + site.getSerial()));
-        tp.setHoverEvent(new HoverEvent(
-                HoverEvent.Action.SHOW_TEXT,
-                new Text("Teleport to this ruin chunk")));
+        Message message = Texts.get("staff.auto-spawned", MessageType.STAFF,
+                "site", site.displayLabel(), "rarity", rarity, "x", site.getChunkX(), "z", site.getChunkZ(),
+                "world", site.getWorldName(), "finds", site.getFinds().size(), "relief", sample.reliefBlocks(),
+                "soil", Math.round(sample.soilFraction() * 100.0), "serial", site.getSerial());
         for (Player player : plugin.getServer().getOnlinePlayers()) {
             if (player.hasPermission(permission)) {
-                player.spigot().sendMessage(prefix, tp);
+                message.send(player);
             }
         }
     }

@@ -1,5 +1,8 @@
 package net.tfminecraft.archaeo.establish;
 
+import net.tfminecraft.archaeo.Said;
+import net.tfminecraft.archaeo.Texts;
+import net.tfminecraft.tlibs.feedback.MessageType;
 import net.tfminecraft.archaeo.config.EstablishSettings;
 import net.tfminecraft.archaeo.excavation.FindDustService;
 import net.tfminecraft.archaeo.item.EstablishItem;
@@ -37,6 +40,7 @@ import static org.junit.Assert.*;
 import static org.mockito.Mockito.*;
 
 public class EstablishServiceTest {
+    @org.junit.Rule public final Said said = new Said();
     private JavaPlugin plugin;
     private Server server;
     private WorldMock world;
@@ -115,7 +119,7 @@ public class EstablishServiceTest {
         for (BlockCell cell : site.getCampBlocks()) assertFalse(world.getBlockAt(cell.x(), cell.y(), cell.z()).getType().isAir());
         verify(sites).save(site); verify(dust).syncTimer();
         assertFalse(scheduled.isEmpty()); scheduled.forEach(Runnable::run);
-        verify(player).sendMessage("You established an archaeological excavation.");
+        Said.once(player, "You established an archaeological excavation.");
     }
 
     @Test public void invalidTerrainAndNonNeighborTargetsLeaveWorldAndInventoryUntouched() {
@@ -138,14 +142,14 @@ public class EstablishServiceTest {
 
     @Test public void eligibilityRequiresConfirmationNearbyWorldAndDirectorCapacity() {
         site.getProspectConfirmed().clear(); service.tryUseKit(player, null);
-        verify(player).sendMessage("Look at a chunk next to a ruin you have confirmed.");
+        Said.once(player, "Look at a chunk next to a ruin you have confirmed");
         net.tfminecraft.archaeo.CharacterTestSupport.confirmProspect(site, player.getUniqueId()); site.setWorldName("other"); service.pulse();
         verify(bar).setTitle(contains("No confirmed ruin nearby"));
         site.setWorldName("world"); site.setChunkX(10); service.tryUseKit(player, null);
         site.setChunkX(0); when(sites.countDirectedCamps(net.tfminecraft.archaeo.ownership.CharacterActors.session(player).orElseThrow().ref())).thenReturn(1);
-        service.tryUseKit(player, null); verify(player).sendMessage(contains("already direct an excavation"));
+        service.tryUseKit(player, null); Said.once(player, "already direct an excavation");
         service.setSettings(settings(true, 2)); when(sites.countDirectedCamps(net.tfminecraft.archaeo.ownership.CharacterActors.session(player).orElseThrow().ref())).thenReturn(2);
-        service.pulse(); service.tryUseKit(player, null); verify(player).sendMessage(contains("already direct 2 excavations"));
+        service.pulse(); service.tryUseKit(player, null); Said.once(player, "already direct 2 excavations");
         assertEquals(SiteStatus.HIDDEN, site.getStatus());
         service.setSettings(settings(true, 0)); service.tryUseKit(player, null);
         assertEquals(SiteStatus.ESTABLISHED, site.getStatus());
@@ -190,7 +194,7 @@ public class EstablishServiceTest {
         service.beginRename(player, site); net.tfminecraft.archaeo.CharacterTestSupport.setDirector(site, UUID.randomUUID());
         assertTrue(service.handleRenameChat(player, "Unauthorized")); assertEquals("River   camp", site.getName());
         net.tfminecraft.archaeo.CharacterTestSupport.setDirector(site, player.getUniqueId()); service.beginRename(player, site); site.setStatus(SiteStatus.CLOSED);
-        assertTrue(service.handleRenameChat(player, "Closed")); verify(player).sendMessage("That excavation is no longer active.");
+        assertTrue(service.handleRenameChat(player, "Closed")); Said.once(player, "That excavation is no longer active.");
     }
 
     @Test public void woolCyclingIsOncePerTickAndRequiresSneakingWithTheKit() {
@@ -246,7 +250,7 @@ public class EstablishServiceTest {
         assertFalse(service.isRelocating(player)); assertEquals(Integer.valueOf(-1), site.getEstablishmentChunkX());
         assertEquals(1, kits.getAmount());
         for (BlockCell cell : old) assertEquals(Material.AIR, world.getBlockAt(cell.x(), cell.y(), cell.z()).getType());
-        verify(proxy).remove(); verify(player).sendMessage("Camp moved.");
+        verify(proxy).remove(); Said.once(player, "Camp moved.");
     }
 
     @Test public void cancellingOrDisablingRelocationPreservesExistingCampAndDropsSessions() {
@@ -276,7 +280,7 @@ public class EstablishServiceTest {
         assertEquals(SiteStatus.ESTABLISHED, site.getStatus()); assertEquals(FindState.LOST, find.getState());
         assertTrue(find.isDisturbedBeforeDig()); assertFalse(find.isFieldDamaged());
         assertNull(find.getRecoveredBy()); assertTrue(find.getFindNumber() > 0);
-        verify(player).sendMessage("One find was already disturbed before this dig opened, 1 beyond recovery.");
+        Said.once(player, "One find was already disturbed before this dig opened, 1 beyond recovery.");
         verify(sites).save(site);
     }
 
@@ -292,7 +296,7 @@ public class EstablishServiceTest {
         }
         assertFalse(service.isRelocating(player)); assertEquals(original, site.getCampBlocks());
         for (BlockCell cell : original) assertFalse(world.getBlockAt(cell.x(), cell.y(), cell.z()).getType().isAir());
-        verify(proxy).remove(); verify(player).sendMessage("Camp move cancelled. It stays where it is.");
+        verify(proxy).remove(); Said.once(player, "Camp move cancelled. It stays where it is.");
     }
 
     @Test public void campClosedDuringMoveCannotBeRelocatedFromTheLastPreview() {
@@ -444,11 +448,11 @@ public class EstablishServiceTest {
         })) {
             service.pulse(); verify(bar).setColor(org.bukkit.boss.BarColor.RED);
             assertTrue(service.tryFinishMove(player));
-            assertEquals(original, site.getCampBlocks()); verify(player).sendMessage(CampPlacement.Issue.LOOK_MISS.message());
+            assertEquals(original, site.getCampBlocks()); Said.once(player, told(CampPlacement.Issue.LOOK_MISS));
             aimedAtGround.set(true); service.tryUseKit(player, null);
         }
         assertEquals(Integer.valueOf(-8), site.getCampX()); assertFalse(service.isRelocating(player));
-        assertEquals(1, kits.getAmount()); verify(player).sendMessage("Camp moved.");
+        assertEquals(1, kits.getAmount()); Said.once(player, "Camp moved.");
     }
 
     @Test public void cancellingMoveRestoresSignTextAfterTheBlockPacketWithoutChangingTheSign() {
@@ -499,13 +503,13 @@ public class EstablishServiceTest {
 
     @Test public void renameOfAnErasedRecordStopsAndAnUnloadedCampWorldStillKeepsTheNewName() {
         establishDirectly(); service.beginRename(player, site); records.remove(site);
-        assertTrue(service.handleRenameChat(player, "Gone")); verify(player).sendMessage("That excavation is no longer active.");
+        assertTrue(service.handleRenameChat(player, "Gone")); Said.once(player, "That excavation is no longer active.");
         records.add(site); site.setCampSignX(18); site.setCampSignY(4); site.setCampSignZ(2);
         when(server.getWorld("world")).thenReturn(null); // The camp world is unloaded; the dossier still takes the name.
         service.beginRename(player, site); assertTrue(service.handleRenameChat(player, "Upper terrace"));
         assertEquals("Upper terrace", site.getName()); verify(sites).save(site); assertFalse(service.isRenaming(player));
         assertNotEquals(Material.OAK_SIGN, world.getBlockAt(18, 4, 2).getType());
-        verify(player).sendMessage("Excavation renamed to Upper terrace.");
+        Said.once(player, "Excavation renamed to Upper terrace.");
     }
 
     @Test public void eachSneakClickOnANewTickAdvancesTheTentColourEvenAwayFromAnyRuin() {
@@ -577,7 +581,7 @@ public class EstablishServiceTest {
             world.getBlockAt(n * 2, 1, 1).setType(Material.AIR);
         }
         service.tryUseKit(player, null);
-        verify(player).sendMessage("2 finds were already disturbed before this dig opened.");
+        Said.once(player, "2 finds were already disturbed before this dig opened.");
         assertTrue(site.getFinds().stream().allMatch(find -> find.isDisturbedBeforeDig() && find.getState() != FindState.LOST));
     }
 
@@ -604,7 +608,7 @@ public class EstablishServiceTest {
         verify(player, atLeastOnce()).sendBlockChange(any(Location.class), shown.capture());
         long floor = CampTemplate.basic().stream().filter(piece -> piece.dy() == 0).count();
         assertTrue(shown.getAllValues().stream().filter(data -> data.getMaterial() == Material.RED_STAINED_GLASS).count() >= floor);
-        verify(bar).setTitle(org.bukkit.ChatColor.RED + CampPlacement.Issue.UNSUPPORTED.message());
+        verify(bar).setTitle(Texts.get(CampPlacement.Issue.UNSUPPORTED.key(), MessageType.DENIED).legacy());
         service.tryUseKit(player, null); assertEquals(SiteStatus.HIDDEN, site.getStatus()); assertEquals(2, kits.getAmount());
     }
 
@@ -614,7 +618,7 @@ public class EstablishServiceTest {
         when(player.getLocation()).thenAnswer(call -> new Location(world, 8, 4, 50)); // Walked away before the next preview tick.
         service.tryUseKit(player, null);
         assertEquals(SiteStatus.HIDDEN, site.getStatus()); assertEquals(SiteStatus.HIDDEN, other.getStatus());
-        verify(player).sendMessage(CampPlacement.Issue.NOT_NEIGHBOR.message()); assertEquals(2, kits.getAmount());
+        Said.once(player, told(CampPlacement.Issue.NOT_NEIGHBOR)); assertEquals(2, kits.getAmount());
     }
 
     @Test public void aDroppedMoveProxyIsRespawnedAndCancellingCopesWithAVanishedStand() {
@@ -661,7 +665,7 @@ public class EstablishServiceTest {
         })) { service.pulse(); assertTrue(service.tryFinishMove(player)); }
         assertEquals(Integer.valueOf(25), site.getCampX());
         for (BlockCell cell : site.getCampBlocks()) assertFalse(world.getBlockAt(cell.x(), cell.y(), cell.z()).getType().isAir());
-        verify(player, times(2)).sendMessage("Camp moved."); assertEquals(1, kits.getAmount());
+        Said.times(2, player, "Camp moved."); assertEquals(1, kits.getAmount());
     }
 
     @Test public void aPieceCannotBePlantedIntoStandingWater() {
@@ -682,7 +686,7 @@ public class EstablishServiceTest {
             when(ray.hasNext()).thenAnswer(call -> blocks.hasNext()); when(ray.next()).thenAnswer(call -> blocks.next());
         })) { service.pulse(); assertTrue(service.tryFinishMove(player)); }
         assertEquals(Integer.valueOf(4), site.getCampY()); assertEquals(Integer.valueOf(-1), site.getEstablishmentChunkX());
-        verify(player).sendMessage("Camp moved.");
+        Said.once(player, "Camp moved.");
     }
 
     @Test public void signTextIsNotResentToAViewerWhoLeftBeforeTheFollowingTick() {
@@ -713,11 +717,11 @@ public class EstablishServiceTest {
         try (var rays = mockConstruction(BlockIterator.class, (iterator, context) -> {
             when(iterator.hasNext()).thenReturn(true, false); when(iterator.next()).thenReturn(destination);
         })) { service.pulse(); assertTrue(service.tryFinishMove(player)); }
-        verify(bar).setTitle(org.bukkit.ChatColor.RED + CampPlacement.Issue.NOT_NEIGHBOR.message());
+        verify(bar).setTitle(Texts.get(CampPlacement.Issue.NOT_NEIGHBOR.key(), MessageType.DENIED).legacy());
         ArgumentCaptor<BlockData> shown = ArgumentCaptor.forClass(BlockData.class);
         verify(player, atLeastOnce()).sendBlockChange(any(Location.class), shown.capture()); // No ruin frame in the wrong world.
         assertTrue(shown.getAllValues().stream().noneMatch(data -> data.getMaterial() == Material.LIGHT_BLUE_STAINED_GLASS));
-        verify(player).sendMessage(CampPlacement.Issue.NOT_NEIGHBOR.message());
+        Said.once(player, told(CampPlacement.Issue.NOT_NEIGHBOR));
         assertEquals(Integer.valueOf(20), site.getCampX()); assertTrue(service.isRelocating(player)); verify(sites, never()).save(any());
     }
 
@@ -732,7 +736,7 @@ public class EstablishServiceTest {
 
     private void assertRejected(Block target, CampPlacement.Issue issue) {
         when(player.getTargetBlockExact(64)).thenReturn(target); service.tryUseKit(player, null);
-        verify(player).sendMessage(issue.message());
+        Said.once(player, told(issue));
     }
     private void establishDirectly() { net.tfminecraft.archaeo.CharacterTestSupport.establish(site, player.getUniqueId(), 1, 0, 20, 4, 4); }
     private static EstablishSettings settings(boolean enabled, int max) {
@@ -749,5 +753,9 @@ public class EstablishServiceTest {
     }
     @Test public void savedPlacementIntentPrecedesDossierWriteAndKnownWriteFailureDoesNotConsumeKit(){
         service.pulse();var failure=new IllegalStateException("dossier disk full");doThrow(failure).when(sites).save(site);assertSame(failure,assertThrows(IllegalStateException.class,()->service.tryUseKit(player,null)));assertEquals(2,kits.getAmount());assertTrue(site.getCampBlocks().stream().allMatch(cell->world.getBlockAt(cell.x(),cell.y(),cell.z()).getType()==Material.AIR));var order=inOrder(sites);order.verify(sites).beginPlacement(eq(site),any(),eq(false),eq("world"),anyList(),any());order.verify(sites).save(site);order.verify(sites).holdPlacement(site,failure);verify(sites,never()).completePlacement(any(),any());
+    }
+
+    private static String told(CampPlacement.Issue issue) {
+        return Texts.word(issue.key());
     }
 }

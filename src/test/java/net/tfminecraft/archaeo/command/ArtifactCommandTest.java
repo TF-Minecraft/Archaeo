@@ -1,5 +1,6 @@
 package net.tfminecraft.archaeo.command;
 
+import net.tfminecraft.archaeo.Said;
 import net.tfminecraft.archaeo.config.ArtifactTemplate;
 import net.tfminecraft.archaeo.config.CatalogRegistry;
 import net.tfminecraft.archaeo.config.ConservationSettings;
@@ -29,6 +30,7 @@ import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
 
 public class ArtifactCommandTest {
+    @org.junit.Rule public final Said said = new Said();
     private final Map<String, ArtifactTemplate> artifacts = new LinkedHashMap<>();
     private final CatalogRegistry catalogs = mock(CatalogRegistry.class);
     private final SiteRepository sites = mock(SiteRepository.class);
@@ -36,7 +38,6 @@ public class ArtifactCommandTest {
     private final RecoveredFindItem recoveredItem = mock(RecoveredFindItem.class);
     private final ArchaeoCommand command = new ArchaeoCommand(null, catalogs, generator, sites,
             null, null, null, null, null, null, null, null, null, null, null, null, null, null, recoveredItem);
-    private final List<String> messages = new ArrayList<>();
 
     @Before
     public void catalog() {
@@ -62,7 +63,7 @@ public class ArtifactCommandTest {
         CommandSender player = sender(false);
         assertTrue(command.onTabComplete(player, null, "archaeo", new String[]{"give", "artifact", ""}).isEmpty());
         assertTrue(command.onCommand(player, null, "archaeo", new String[]{"give", "artifact", "coin", "#1"}));
-        assertEquals(List.of("You do not have permission to use Archaeo staff commands."), messages);
+        assertEquals(List.of("You don't have permission to use this command."), Said.lines(player));
     }
 
     @Test
@@ -71,7 +72,7 @@ public class ArtifactCommandTest {
         command.onCommand(staff, null, "archaeo", new String[]{"give", "artifact", "coin"});
         command.onCommand(staff, null, "archaeo", new String[]{"give", "artifact", "coin", "#1", "player", "extra"});
         assertEquals(List.of("Usage: /archaeo give artifact <artifact> <#serial> [player]",
-                "Usage: /archaeo give artifact <artifact> <#serial> [player]"), messages);
+                "Usage: /archaeo give artifact <artifact> <#serial> [player]"), Said.lines(staff));
     }
 
     @Test
@@ -106,7 +107,7 @@ public class ArtifactCommandTest {
         assertTrue(delivery.site().getFinds().isEmpty());
         assertEquals(0, delivery.site().getRecoveredCount());
         verifyNoInteractions(delivery.inventory());
-        verify(delivery.player()).sendMessage("Could not give the artifact: Disk full");
+        Said.once(delivery.player(), "Could not give the artifact: Disk full");
     }
 
     private Delivery delivery() {
@@ -144,7 +145,6 @@ public class ArtifactCommandTest {
     private CommandSender sender(boolean allowed) {
         CommandSender sender = mock(CommandSender.class);
         when(sender.hasPermission(catalogs.staffPermission())).thenReturn(allowed);
-        doAnswer(call -> { messages.add(call.getArgument(0)); return null; }).when(sender).sendMessage(anyString());
         return sender;
     }
 }

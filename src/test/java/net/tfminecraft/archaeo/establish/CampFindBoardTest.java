@@ -46,7 +46,7 @@ public class CampFindBoardTest {
         CampFindBoard board = new CampFindBoard(site.getId(), find.getId(), catalogs);
         board.open(viewer, site);
         assertSame(board, viewer.getOpenInventory().getTopInventory().getHolder());
-        assertEquals("#River camp-7", viewer.getOpenInventory().getTitle());
+        assertEquals("#River camp-7", ChatColor.stripColor(viewer.getOpenInventory().getTitle()));
         String identity = lore(board.getInventory(), CampFindBoard.SLOT_IDENTITY);
         assertTrue(identity.contains("(1/3)")); assertFalse(identity.contains("Material:")); assertFalse(identity.contains("Rare"));
         assertTrue(lore(board.getInventory(), CampFindBoard.SLOT_CONDITION).contains("Clean the piece"));
@@ -89,7 +89,7 @@ public class CampFindBoardTest {
     @Test public void removedCatalogAndLongSiteNameStillProduceReadableArchiveAndDeletedFindClosesIt() {
         when(catalogs.artifact("pot")).thenReturn(null); site.setName("Long excavation name ".repeat(4));
         CampFindBoard board = new CampFindBoard(site.getId(), find.getId(), catalogs); board.open(viewer, site);
-        assertEquals(32, viewer.getOpenInventory().getTitle().length());
+        assertEquals(32, ChatColor.stripColor(viewer.getOpenInventory().getTitle()).length());
         assertFalse(name(board.getInventory(), CampFindBoard.SLOT_IDENTITY).isBlank());
         assertTrue(lore(board.getInventory(), CampFindBoard.SLOT_PROVENIENCE).contains(site.getName()));
         site.getFinds().clear(); board.open(viewer, site);

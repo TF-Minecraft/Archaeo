@@ -1,0 +1,677 @@
+# Every text Archaeo shows. A key holds text, or any of type, text, channel, sound, prefix and subtitle.
+# Colours come from TLibs' message-style.yml: <text>, <val>, <accent>, <hint>, <success>, <error>, <warning>...
+# In a menu icon the first line is the name and the rest is the lore.
+# Item names and lore, field books and reports are not here: they are part of the items players own.
+
+general:
+  no-permission: { sound: none, text: "You don't have permission to use this command." }
+  not-authorised: { sound: none, text: "You are not authorised to work on this excavation." }
+  record-missing: { sound: none, text: "That excavation record is missing." }
+  world-not-loaded: { sound: none, text: "The excavation world is not loaded." }
+
+tracker:
+  signal: |-
+    <accent>Archaeological signal detected.</accent>
+    Prospect the area to determine the site location.
+
+# Soil samples with the prospecting kit.
+prospect:
+  progress: "<busy>Sampling</busy> <success>{done}</success><sep>{left}</sep> <val>{seconds}s"
+  not-soil: "Not soil<bar><text>Sample dirt, sand, gravel or clay"
+  same-spot: "Already sampled<bar><text>Try another point"
+  too-close: "Too close<bar><text>Sample farther apart (<val>{blocks}</val> blocks)"
+  interrupted: { sound: none, text: "Sampling interrupted." }
+  nothing: "Soil sample analysed. No archaeological traces here."
+  not-enough: "Soil sample analysed. Not enough traces yet. (<val>{count}</val>/<val>{need}</val>)"
+  weak: "Weak traces of human activity. Keep sampling other points. (<val>{count}</val>/<val>{need}</val>)"
+  possible: "Possible archaeological site. One more distinct point should confirm it. (<val>{count}</val>/<val>{need}</val>)"
+  confirmed: "Archaeological site confirmed. A camp can be established."
+  reading:
+    unclear: "<i>The reading is inconclusive."
+    rich: "<i>The soil feels unusually rich in remains."
+    fair: "<i>The soil holds a fair amount of cultural material."
+    modest: "<i>The soil holds only modest remains."
+
+# Digging in the cut. The hud lines sit on the action bar while an excavation tool points at it.
+dig:
+  hud: "Stratum <val>{stratum}</val><bar>⛏ <val>{actions}"
+  hud-condition: "Stratum <val>{stratum}</val><bar>⛏ <val>{actions}</val><bar><val>{conservation}%"
+  hud-traces: "Stratum <val>{stratum}</val><bar>⛏ <val>{actions}</val><bar>{traces}"
+  hud-clear: "Stratum <val>{stratum}</val><bar>⛏ <val>{actions}</val><bar>clear"
+  hud-not-authorised: "<denied>Not authorised</denied> to work here"
+  trace: "{material}: <val>{count}"
+  trace-separator: "<sep> · "
+  traces: "Traces of {traces}"
+  soon: "<waiting>Soon"
+  release: "<ready>Release"
+  work-day-over: { sound: none, text: "The excavation work day is over." }
+  wrong-tool: "Wrong tool<bar><text>Use an excavation tool"
+  find-destroyed: { sound: none, text: "Buried archaeological remains were destroyed." }
+  exhausted: "The excavation at <accent>{site}</accent> is exhausted: nothing remains to recover."
+
+# Outline of the dig, from the camp board.
+limits:
+  shown: "Excavation limits shown for <val>{seconds}</val> seconds."
+  other-world: { sound: none, text: "That excavation is in another world." }
+  nothing: { sound: none, text: "This site has no excavated strata to outline." }
+
+# Lifting finds with the field brush.
+brush:
+  bar: "<val>Brushing"
+  not-free: { sound: none, text: "The shape is not fully free." }
+  already-clean: { sound: none, text: "That cube is already clean." }
+  not-your-role: { sound: none, text: "Your role does not lift pieces on this excavation." }
+  template-missing: { sound: none, text: "Recovered a find, but its template is missing from the catalog." }
+  recovered: "Recovered: <accent>{number}</accent><text> · <val>{find}</val> · <val>{conservation}%</val>{notes}"
+  note-grade: " · {grade}"
+  note-disturbed: " · disturbed before the dig"
+  note-hurt: " · hurt while digging"
+
+artifact:
+  no-placing: "Can't be placed<bar><text>Artifacts only go on displays"
+
+# Planting, moving, naming, staffing and closing a camp.
+camp:
+  ready: "<ready>Right-click</ready> to establish"
+  ready-move: "<ready>Right-click</ready> to move. Left-click or type <accent>cancel</accent> to abort"
+  no-ruin-nearby: "<denied>No confirmed ruin nearby"
+  no-ruin-here: "No ruin here<bar><text>Look at a chunk next to a ruin you have confirmed"
+  # Shown on the boss bar while aiming, and on the action bar when the player clicks anyway.
+  refused:
+    look-miss: "Can't camp here<bar><text>Aim so the ghost sits where you want it"
+    on-dig: "Can't camp here<bar><text>The camp cannot sit on the dig"
+    occupied: "Can't camp here<bar><text>That chunk is already used"
+    not-neighbor: "Can't camp here<bar><text>Look at a chunk that shares a side with the dig"
+    blocked: "Can't camp here<bar><text>Something already occupies that space"
+    fluid: "Can't camp here<bar><text>It needs solid ground, not water or lava"
+    unsupported: "Can't camp here<bar><text>Uneven ground; the camp would float"
+  director-cap: { sound: none, text: "You already direct an excavation. Close it at the camp before establishing another." }
+  director-cap-many: { sound: none, text: "You already direct <val>{count}</val> excavations. Close one at its camp before establishing another." }
+  established: |-
+    You established an archaeological excavation.
+    <text>Interact with the camp to see the site record.
+  disturbed: "One find was already disturbed before this dig opened{lost}."
+  disturbed-many: "<val>{count}</val> finds were already disturbed before this dig opened{lost}."
+  disturbed-lost: ", <val>{count}</val> beyond recovery"
+  moving: "Moving the camp. Right-click to place the ghost. Left-click or type <accent>cancel</accent> to abort."
+  move-cancelled: "Camp move cancelled. It stays where it is."
+  moved: "Camp moved."
+  rename:
+    ask: "Type the new excavation name in chat, or type <accent>cancel</accent>."
+    cancelled: "Rename cancelled."
+    gone: { sound: none, text: "That excavation is no longer active." }
+    length: { sound: none, text: "Use a name of <val>1</val> to <val>40</val> characters, or type <accent>cancel</accent>." }
+    done: "Excavation renamed to <accent>{site}</accent>."
+  staff:
+    ask: "Type the player name in chat, or type <accent>cancel</accent>."
+    cancelled: "Add worker cancelled."
+    not-yours: { sound: none, text: "That excavation is no longer yours to staff." }
+    unknown: { sound: none, text: "No unique character by that name is known here. Use a character name or UUID, or type <accent>cancel</accent>." }
+    already: "<val>{player}</val> is already on the staff."
+    full: { sound: none, text: "This excavation already has <val>{count}</val> person on the staff." }
+    full-many: { sound: none, text: "This excavation already has <val>{count}</val> people on the staff." }
+    added: "Added <val>{player}</val> to the excavation staff."
+    you-were-added: "You may now excavate <accent>{site}</accent>."
+    removed: "Removed <val>{player}</val> from the excavation staff."
+    you-were-removed: "You may no longer work on <accent>{site}</accent>."
+    director-stays: { sound: none, text: "The director cannot be removed." }
+    role-set: "<val>{player}</val> is now <val>{role}</val> on <accent>{site}</accent>."
+    your-role: "You are now <val>{role}</val> on <accent>{site}</accent>. {duty}"
+  close:
+    ask: "Type <accent>confirm</accent> to close the camp. The record will move to a field book. Type <accent>cancel</accent> to keep it."
+    ask-unfinished: "This excavation is <val>{percent}%</val> complete. Type <accent>confirm</accent> to close the camp, or type <accent>cancel</accent>."
+    ask-again: "Type <accent>confirm</accent> to close the camp, or type <accent>cancel</accent>."
+    cancelled: "Close cancelled."
+    gone: { sound: none, text: "That excavation can no longer be closed." }
+    done: "Closed <accent>{site}</accent>. The record is in the field book."
+    done-unfinished: "Closed <accent>{site}</accent> at <val>{percent}%</val> complete. The record is in the field book."
+    director-told: "The camp at <accent>{site}</accent> was closed. The record is in a field book."
+  report:
+    director-only: { sound: none, text: "Only the director may issue the report." }
+    too-early: { sound: none, text: "The report is issued when the cut is closed." }
+    issued: "Issued a signed report for <accent>{site}</accent>."
+
+role:
+  director: { name: "Director", duty: "Runs the project and the staff." }
+  archaeologist: { name: "Archaeologist", duty: "May dig the cut and lift finds." }
+  excavator: { name: "Excavator", duty: "May dig the cut, but not lift finds." }
+
+site-status: { hidden: "Hidden", established: "Active", exhausted: "Finished", closed: "Closed" }
+
+# Menus opened from a camp, a field book or a plaque.
+board:
+  title: "{site}"
+  site:
+    name: "<accent>Site"
+    site: "Name: <val>{site}"
+    director: "Director: <val>{player}"
+    status: "Status: <val>{status}"
+    work-day: "Work day: <val>{left} / {total}"
+    work-day-unlimited: "Work day: <val>unlimited"
+    progress: "Progress: <val>{bar}"
+    completion: "Completion: <val>{percent}%"
+    no-finds: "<muted>No finds were generated."
+    settled: "<muted>{settled}/{total} finds settled."
+    stratum: "{stratum}: <val>{recovered} recovered · {total} total · {lost} lost"
+    no-strata: "<muted>No strata recorded."
+    exhausted: "<muted>The cut is closed; field work is over."
+    closed: "<muted>The camp is down; this book holds the record."
+    unfinished: "<warning>The cut was not finished."
+    you-direct: "<muted>You are the director."
+    your-role: |-
+      <muted>You are {role} here.
+      <muted>{duty}
+  finds: |-
+    <accent>Finds
+    The excavation archive.
+    <val>{count}</val> finds filed.
+    <muted>Open to read a fiche. Losing the piece keeps the record.
+  finds-one: |-
+    <accent>Finds
+    The excavation archive.
+    <val>{count}</val> find filed.
+    <muted>Open to read a fiche. Losing the piece keeps the record.
+  finds-report: "<muted>The cut is closed: you may issue a signed report."
+  staff: |-
+    <accent>Staff
+    Who may work on the dig site.
+    <val>{count}</val> people.
+  staff-one: |-
+    <accent>Staff
+    Who may work on the dig site.
+    <val>{count}</val> person.
+  staff-manage: "<muted>Open to read files, hire, and dismiss."
+  staff-read: "<muted>Open to read the roster and its files."
+  dossier:
+    name: "<accent>Dossier"
+    interest: "Approximate interest: <val>{interest}"
+    no-notes: "<muted>No field notes were filed for this dossier."
+    notes: "Field notes:"
+    note: "<val>- {line}"
+    note-more: "<val>  {line}"
+  limits: |-
+    <accent>Show limits
+    Traces the dig chunk and each stratum,
+    through spoil heaps and walls.
+    <muted>Only you see it, for {seconds} seconds.
+  location: |-
+    <accent>Location
+    Coordinates: <val>{x}, {y}, {z}
+    Biome: <val>{biome}
+    <muted>Where the cut was.
+  unknown-biome: "unknown"
+  rename: |-
+    <accent>Rename
+    Type the new name in chat.
+    <muted>The camp sign updates.
+  move: |-
+    <accent>Move camp
+    Right-click to place the ghost you see.
+    <muted>Left-click or type cancel to abort.
+  primary-colour: |-
+    <accent>Primary colour
+    {colour}
+    <muted>Replaces the white-wool cells.
+  secondary-colour: |-
+    <accent>Secondary colour
+    {colour}
+    <muted>Replaces the red-wool cells.
+  close:
+    name: "<error>Close excavation"
+    confirm: "Type confirm in chat."
+    unfinished: "<val>{percent}%</val> complete."
+    result: |-
+      <muted>The camp unlocks. The record moves
+      <muted>to a field book.
+  back: "Return to the excavation board."
+
+colour-menu:
+  primary: "Primary colour"
+  secondary: "Secondary colour"
+  wool: "{colour} wool"
+  current: |-
+    <accent>{colour}
+    <muted>Current colour.
+  option: |-
+    <val>{colour}
+    <hint>Click to apply
+
+staff-menu:
+  title: "Staff"
+  member: |-
+    <val>{player}
+    {role}
+    <muted>{duty}
+  director: |-
+    <val>{player}
+    <accent>{role}
+    <muted>{duty}
+  open-file: "<hint>Click to open their file"
+  read-file: "<hint>Click to read their file"
+  add: |-
+    <accent>Add worker
+    Type their name in chat.
+    <muted>They may then work on the dig site.
+  full: |-
+    <accent>Staff is full
+    This excavation holds <val>{count}</val> people.
+    <muted>Remove someone before adding.
+  full-one: |-
+    <accent>Staff is full
+    This excavation holds <val>{count}</val> person.
+    <muted>Remove someone before adding.
+
+worker-menu:
+  title: "{player}"
+  head: |-
+    <val>{player}
+    Role: <val>{role}
+    On the staff since: <val>{joined}
+    Last worked: <val>{active}
+  work: |-
+    <accent>Field work
+    Spoil removed: <val>{blocks}</val> blocks
+    Cubes brushed: <val>{cubes}
+  no-work: "<muted>Has not worked the cut yet."
+  finds: |-
+    <accent>Finds
+    Recovered: <val>{recovered}
+    Chipped while digging: <val>{damaged}
+    Destroyed: <val>{lost}
+  care:
+    none: "<muted>No piece has passed through their hands."
+    lost: "<muted>Has taken pieces past saving."
+    rough: "<muted>Breaks more than they bring out."
+    clean: "<muted>Has not hurt a single piece."
+    steady: "<muted>Steady hands, with the odd chip."
+  role: |-
+    <accent>Role
+    <val>{role}
+    {duty}
+  role-fixed: "<muted>The director cannot be reassigned or removed."
+  role-pick: "<muted>Pick a role below."
+  role-locked: "<muted>Only the director may change this."
+  role-current: |-
+    <accent>{role}
+    {duty}
+    <muted>Current role.
+  role-option: |-
+    <val>{role}
+    {duty}
+    <hint>Click to assign
+  remove: |-
+    <error>Remove from the excavation
+    They lose access to the cut.
+    <muted>Their record stays in the dossier.
+  back: "Return to the staff list."
+  time: { unknown: "—", never: "never", days: "{count} days ago", hours: "{count} hours ago", minutes: "{count} minutes ago", now: "just now" }
+
+finds-menu:
+  title: "Finds"
+  row: |-
+    <val>{find}
+    <accent>{number}
+    Stratum {stratum}
+  status: "{status}"
+  status-started: "<working>{status}"
+  status-done: "<accent>{status}"
+  status-lost: "<error>{status}"
+  open: "<hint>Click to open the fiche"
+  report: |-
+    <accent>Issue report
+    A signed book of this excavation.
+    <muted>Reprints read the live register.
+
+# One find, from the register or on a museum plaque. {status} repeats a line from the item itself.
+find-menu:
+  title: "{number}"
+  no-number: "Find"
+  find: |-
+    <val>{find}
+    <accent>{number}
+    <working>{status}
+  material: "Material: <val>{material}"
+  provenience: |-
+    <accent>Provenience
+    Excavation: <val>{site}
+    Stratum: <val>{stratum}
+    Recovered by: <val>{player}
+  condition: "<accent>Condition"
+  conservation: "Conservation: <val>{conservation}%"
+  conservation-graded: "Conservation: <val>{conservation}%</val> · {grade}"
+  condition-unknown: "<muted>Clean the piece to read its condition."
+  disturbed: "<warning>Disturbed before the dig"
+  hurt: "<error>Hurt while digging"
+  lost: "<error>Nothing could be recovered."
+  readings: "<accent>Readings"
+  no-readings: "<muted>No readings yet."
+  reading: |-
+    <val>{reading}
+      {player}
+  back: "Return to the finds register."
+  leave: "Leave the plaque."
+
+# The cabinet: cleaning a piece, registering its drawing and reading it.
+cabinet:
+  bring-artifact: "Nothing to study<bar><text>Bring an artifact"
+  not-in-archive: { sound: none, text: "This piece is not in the excavation archive." }
+  complete: "The record on this piece is complete."
+  not-authorised: { sound: none, text: "You are not authorised to write this record." }
+  cannot-identify: { sound: none, text: "That find cannot be identified." }
+  keep-in-hand: { sound: none, text: "Keep the artifact in your hand." }
+  answered: { sound: none, text: "That question already has an answer." }
+  clean:
+    title: "Cleaning"
+    start: "Pick a tool and wipe the dirt."
+    pick-tool: "Pick a tool from the rack, then wipe the dirt."
+    wrong-tool: { sound: none, text: "That tool is not for {stain}." }
+    done: "The {material} is clean. <val>(1/3)"
+    piece: "piece"
+    next: "Draw the piece and register the drawing at the cabinet. <val>(2/3)"
+    clean-pane: "<val>Clean"
+    dirty-pane: |-
+      <accent>{stain}
+      Wipe with {tool}.
+    tool: |-
+      <val>{tool}
+      Click to pick up.
+      Click the dirt to clean it.
+    tool-note: "<muted>{line}"
+  register:
+    title: "Register"
+    button: |-
+      <accent>Register
+      Place the drawing in the top slot.
+      Then click here.
+    stand-in: "<muted>The real artifact stays in your hand."
+    clean-first:
+      sound: none
+      text: |-
+        Clean the piece at the cabinet first.
+        <text>Use the cabinet with this in hand. <val>(1/3)
+    no-drawing: { sound: none, text: "Place the drawing in the top slot." }
+    other-find: { sound: none, text: "This drawing already records a different find." }
+    not-a-drawing: { sound: none, text: "That cannot be registered." }
+    blank: { sound: none, text: "That drawing is still blank." }
+    done: |-
+      Drawing registered for <val>{find}</val>. <val>(2/3)</val>
+      <text>Use the cabinet with this in hand for a reading. <val>(3/3)
+  reading:
+    title: "{question}"
+    option: |-
+      <val>{reading}
+      <hint>Click to sign this reading</hint>
+      <muted>Once signed, it cannot be unpicked.
+    leave-cabinet: "Leave the cabinet. Signed answers stay."
+    leave-station: "Leave the station. Signed answers stay."
+
+# Drawing a field sketch.
+sketch:
+  hud: "<val>{ink}</val>  <val>{x},{y}</val>  ·  sneak paints  ·  right-click erases  ·  space palette  ·  left-click signs"
+  hud-sign: "<warning>Type <accent>sign</accent> to lock, or <accent>cancel</accent>"
+  ready: "Field sketch ready. Hold it to draw."
+  editing: |-
+    <accent>Editing field sketch.</accent>
+    Sneak paints. Right-click erases. Space opens the ink palette.
+    Switch the item away to save. Left-click, then type <accent>sign</accent> to lock.
+  how-to-save: "Switch the map away to save. Left-click, then type <accent>sign</accent> to lock it."
+  saved: "Sketch saved."
+  already-signed: { sound: none, text: "This sketch is signed. It cannot be edited." }
+  pencil-spent: { sound: none, text: "This pencil is spent." }
+  sign-ask: |-
+    Lock this sketch forever?
+    Type <accent>sign</accent> to finish, or <accent>cancel</accent> to keep editing.
+  sign-again: "Type <accent>sign</accent> to finish, or <accent>cancel</accent> to keep editing."
+  still-editing: "Still editing."
+  sign-gone: { sound: none, text: "The sketch is no longer with you. Nothing was signed." }
+  signed: "Sketch signed. It can no longer be edited."
+  sign-blank:
+    sound: none
+    text: |-
+      The sheet is still blank. Draw something first.
+      <text>Sneak paints. Right-click erases.
+  palette:
+    title: "Sketch palette"
+    current: |-
+      <accent>{ink}
+      <muted>Current ink.
+    option: |-
+      <val>{ink}
+      <hint>Click to use this ink
+
+ink:
+  paper: "paper"
+  charcoal: "charcoal"
+  red: "red"
+  ochre: "ochre"
+  slate: "slate"
+  moss: "moss"
+  light-charcoal: "light charcoal"
+  dark-charcoal: "dark charcoal"
+  light-red: "light red"
+  dark-red: "dark red"
+  light-ochre: "light ochre"
+  dark-ochre: "dark ochre"
+  light-slate: "light slate"
+  dark-slate: "dark slate"
+  light-moss: "light moss"
+  dark-moss: "dark moss"
+  brown: "brown"
+  light-brown: "light brown"
+  dark-brown: "dark brown"
+  ivory: "ivory"
+  light-ivory: "light ivory"
+  dark-ivory: "dark ivory"
+  turquoise: "turquoise"
+  light-turquoise: "light turquoise"
+  dark-turquoise: "dark turquoise"
+  violet: "violet"
+  light-violet: "light violet"
+  dark-violet: "dark violet"
+
+# What players see when staff give them something or change their dig.
+received:
+  tracker: "You received an archaeological tracker. Hold it to listen for hidden ruins."
+  prospect: "You received a prospecting kit. Right-click ground in a suspected chunk."
+  establish: "You received an establishment kit. Use it next to a ruin you have confirmed."
+  brush: "You received a field brush. Right-click a fully exposed find to lift it."
+  paper: "You received a field sheet. Click it onto a field pencil to start a sketch."
+  pencil: "You received a field pencil. Click a paper onto it; the pencil wears like a tool."
+  tool: "You received an excavation tool. You can also excavate with an empty hand."
+  artifact: "You received <val>{find}</val> (<accent>{number}</accent>) from ruin <accent>{site}</accent>."
+  work-day: "Staff reset today's Hand Pick actions on this excavation (<val>{left}</val> left)."
+
+# Staff only from here on.
+staff:
+  usage: |-
+    <header>Archaeo commands</header>
+    <bullet><accent>/archaeo ruin create <low|medium|high|exceptional> [name]
+    <bullet><accent>/archaeo ruin info [name|#serial]
+    <bullet><accent>/archaeo ruin list [player|all] [page]
+    <bullet><accent>/archaeo ruin stats [world]
+    <bullet><accent>/archaeo ruin set-interest <low|medium|high|exceptional> [name|#serial]
+    <bullet><accent>/archaeo ruin close [name|#serial] [confirm]
+    <bullet><accent>/archaeo ruin delete [name|#serial] confirm
+    <bullet><accent>/archaeo ruin tp <name|#serial>
+    <bullet><accent>/archaeo ruin camps [player] [#serial]
+    <bullet><accent>/archaeo ruin auto status|reset
+    <bullet><accent>/archaeo give tracker|prospect|establish|tool|brush|paper|pencil [player]
+    <bullet><accent>/archaeo give tool <item> [player]
+    <bullet><accent>/archaeo give artifact <artifact> <#serial> [player]
+    <bullet><accent>/archaeo workday reset [player|all]
+    <bullet><accent>/archaeo find spawn [artifact] [size]
+    <bullet><accent>/archaeo find list <#serial> [page]
+    <bullet><accent>/archaeo find info [<#serial> <number|uuid>]
+    <bullet><accent>/archaeo find delete <#serial> <number|uuid> confirm
+    <bullet><accent>/archaeo find restore <#serial> <number|uuid> <player> confirm
+    <bullet><accent>/archaeo sketch
+    <bullet><accent>/archaeo reload
+  usage-one: "Usage: <accent>{usage}"
+  usage-give: |-
+    Usage: <accent>/archaeo give <tracker|prospect|establish|tool|brush|paper|pencil|artifact> [player]</accent>
+    <bullet><accent>/archaeo give tool <item> [player]
+    <bullet><accent>/archaeo give artifact <artifact> <#serial> [player]
+  usage-find: |-
+    Usage: <accent>/archaeo find spawn [artifact] [size]</accent>
+    <bullet><accent>/archaeo find list <#serial> [page]
+    <bullet><accent>/archaeo find info [<#serial> <number|uuid>]
+    <bullet><accent>/archaeo find delete <#serial> <number|uuid> confirm
+    <bullet><accent>/archaeo find restore <#serial> <number|uuid> <player> confirm
+  usage-find-info: "Usage: <accent>/archaeo find info [<#serial> <number|uuid>]</accent> (no arguments: main hand)"
+  refused: { sound: none, text: "{reason}" }
+  reloaded: "Reloaded messages, config, catalogs, and sites from disk."
+  reload-held: { sound: none, text: "Config and catalogs reloaded; site reload refused while unsaved progress or the ownership inventory needs recovery." }
+  reload-failed: { sound: none, text: "Reload failed: {reason}" }
+  auto-status: "{status}"
+  auto-reset: "Cleared auto-ruin evaluation ledger. Re-enter chunks (or fly again) to re-roll."
+  auto-spawned: >-
+    Auto-ruin <accent>{site}</accent> · rarity <val>{rarity}</val> · chunk <val>{x},{z}</val> ({world}) · finds
+    <val>{finds}</val> · relief <val>{relief}</val> · soil <val>{soil}%</val>
+    <hint><click:run_command:'/archaeo ruin tp #{serial}'><hover:show_text:'<hint>Teleport to this ruin chunk'>[tp]</hover></click></hint>
+  player-offline: { sound: none, text: "Player not online: <val>{player}</val>" }
+  unknown-player: { sound: none, text: "Unknown player: <val>{player}</val>" }
+  console-needs-player: { sound: none, text: "Console must name a player: <accent>{usage}</accent>" }
+  page-range: { sound: none, text: "Page must be between <val>1</val> and <val>{pages}</val>." }
+  sketch-players-only: { sound: none, text: "Only a player can open the sketch prototype." }
+  give:
+    done: "Gave {item} to <val>{player}</val>."
+    artifact: "Gave <val>{find}</val> (<accent>{number}</accent>) from ruin <accent>{site}</accent> to <val>{player}</val>."
+    failed: { sound: none, text: "Could not give the artifact: {reason}" }
+    no-item: { sound: none, text: "Could not create that item. Check pack plugins and config.yml." }
+    unknown: { sound: none, text: "Unknown item. Use: tracker, prospect, establish, tool, brush, paper, pencil, or artifact." }
+    unknown-artifact: { sound: none, text: "Unknown artifact. Try: {artifacts}" }
+    unknown-tool: { sound: none, text: "Unknown excavation tool. Tab-complete lists excavation.tools (empty hand is skipped)." }
+    pick-serial: { sound: none, text: "Choose a ruin by its serial, for example <accent>#12</accent>. Tab-complete lists the ruins." }
+    item: { tracker: "an archaeological tracker", prospect: "a prospecting kit", establish: "an establishment kit", brush: "a field brush", paper: "a field sheet", pencil: "a field pencil", tool: "an excavation tool ({material})" }
+  work-day:
+    unlimited: "Work-day actions are unlimited (excavation.workday-actions: 0). Nothing to reset."
+    reset: "Reset pick jornada on <accent>{site}</accent> to <val>{left}</val>."
+    none: { sound: none, text: "No established excavations to reset." }
+    console: { sound: none, text: "Console must name a player or use: <accent>/archaeo workday reset all</accent>" }
+    not-there: { sound: none, text: "<val>{player}</val> is not in an established excavation (ruin chunk, prism, or camp)." }
+  spawn:
+    players-only: { sound: none, text: "Find spawn must be used in-world at the test block." }
+    no-artifacts: { sound: none, text: "No artifact templates are loaded." }
+    size: { sound: none, text: "Size must be a whole number." }
+    ground: { sound: none, text: "Stand on a solid excavation block." }
+    done: |-
+      Spawned <val>{find}</val> (<val>{cells}</val> cells) on <val>{x},{y},{z}</val> · site <accent>#{serial}</accent> established.
+      <text>Lift neighbouring fill until the shape leaks on every remaining cube, then brush it.
+  ruin:
+    create-in-chunk: { sound: none, text: "Ruin create must be used in the site chunk." }
+    unknown-interest: { sound: none, text: "Unknown interest. Use: low, medium, high, or exceptional." }
+    created: |-
+      Site created: <accent>{site}</accent>
+      <text>Chunk <val>{x},{z}</val> · finds <val>{finds}</val> · hints <val>{hints}</val>
+      Terrain was not changed; remains are stored as hidden data.
+    no-finds: "No find fitted: this chunk has no buried ground in its strata."
+    no-finds-try: "No find fitted: this chunk has no buried ground in its strata. Try a chunk with more soil over the layers."
+    rebuilt: "Rebuilt <accent>{site}</accent> at <val>{interest}</val> · finds <val>{finds}</val> · hints <val>{hints}</val>."
+    unknown-world: { sound: none, text: "Unknown world: <val>{world}</val>." }
+    all-worlds: "all worlds"
+    stats: |-
+      <header>Ruins: {total}</header> ({scope})
+      <bullet>Hidden: <val>{hidden}</val>
+      <bullet>Excavations: <val>{excavations}</val>
+      <bullet>Active: <val>{active}</val>
+      <bullet>Exhausted: <val>{exhausted}</val>
+      <bullet>Closed: <val>{closed}</val>
+    no-camp-to-close: { sound: none, text: "<accent>{site}</accent> has no standing camp to close." }
+    close-confirm: "<accent>{site}</accent> is <val>{percent}%</val> complete. Add confirm to close it: <accent>/archaeo ruin close #{serial} confirm"
+    delete-confirm: "This erases <accent>{site}</accent>: dossier, camp, archive items, and auto-spawn memory. Add confirm: <accent>/archaeo ruin delete #{serial} confirm"
+    delete-refused: { sound: none, text: "Site deletion refused: {reason}" }
+    deleted: "Deleted <accent>{site}</accent> as if it had never existed."
+    no-book: { sound: none, text: "No field book could be given from console." }
+    book-dropped: "Field book dropped at the camp."
+    console-needs-site: { sound: none, text: "Console must pass a site name or serial." }
+    none-here: { sound: none, text: "No site in this chunk (<val>{x},{z}</val>)." }
+    no-serial: { sound: none, text: "No site with serial <val>#{serial}</val>." }
+    no-name: { sound: none, text: "No site named \"<val>{name}</val>\". Try <accent>/archaeo ruin info #<serial></accent>." }
+    same-name: "Several sites share that name. Use a serial:"
+    same-name-row: "<bullet><accent>{site}</accent> · chunk <val>{x},{z}"
+    tp-in-game: { sound: none, text: "Ruin tp must be used in-game." }
+    world-not-loaded: { sound: none, text: "World \"<val>{world}</val>\" is not loaded." }
+    teleported: "Teleported to <accent>{site}</accent> · chunk <val>{x},{z}</val> ({world})."
+    list: "<header>Sites: {who}</header> · <val>{count}</val> total (page <val>{page}/{pages}</val>):"
+    list-everyone: "All players"
+    list-row: "<click:suggest_command:'/archaeo find list #{serial}'><hover:show_text:'<hint>Inspect recovered pieces in {site}'><bullet><accent>{site}</accent> · {status} · director: <val>{director}</val></hover></click>"
+    list-none: "No matching sites."
+    list-hint: "Use <accent>/archaeo find list <#serial></accent> to inspect a site's recovered pieces."
+    list-next: "Next: <accent>/archaeo ruin list {who} {page}"
+  camps:
+    console: { sound: none, text: "Console must name a player: <accent>/archaeo ruin camps <player> [#serial]</accent>" }
+    console-serial: { sound: none, text: "Console must name a player before a serial: <accent>/archaeo ruin camps <player> #serial</accent>" }
+    need-character: { sound: none, text: "A current character is required." }
+    players-only: { sound: none, text: "Only a player can teleport to a camp." }
+    none: { sound: none, text: "<val>{player}</val> does not direct any open camp." }
+    list: "<val>{player}</val> directs these camps (<val>{count}</val>):"
+    row: "<bullet><accent>{site}</accent> · {status} · {world} · camp <val>{camp}</val>"
+    row-tp: "<bullet><accent>{site}</accent> · {status} · {world} · camp <val>{camp}</val> <hint><click:run_command:'/archaeo ruin camps #{serial}'><hover:show_text:'<hint>Teleport to this camp'>[tp]</hover></click></hint>"
+    no-camp: "unknown"
+    hint: "Click [tp] or run <accent>/archaeo ruin camps {player}#serial"
+    no-standing: { sound: none, text: "<accent>{site}</accent> has no standing camp to teleport to." }
+    other-director: { sound: none, text: "<accent>{site}</accent> is not directed by that player." }
+    no-coordinates: { sound: none, text: "<accent>{site}</accent> has no camp coordinates." }
+    teleported: "Teleported to <accent>{site}</accent> · camp <val>{x},{y},{z}</val> ({world})."
+  site:
+    head: |-
+      <header>Site {site}</header>
+      Id: <val>{id}</val>
+      Type: <val>{type}</val> · status: <val>{status}</val> · interest: <val>{interest}</val>
+      World: <val>{world}</val> · chunk <val>{x},{z}</val> · datum Y <val>{y}</val> · tracker range <val>{range}</val>
+      Created by: <val>{creator}</val> · at <val>{created}</val>
+      Director: <val>{director}</val> · visibility: <val>{visibility}</val> · recovered: <val>{recovered}</val>
+    camp: "Camp chunk <val>{x},{z}</val> · table <val>{camp}"
+    strata: "Strata:"
+    band: "<bullet>{stratum} · Y <val>{min}–{max}"
+    band-disturbed: "<bullet>{stratum} · Y <val>{min}–{max}</val> · disturbed"
+    band-absent: "<bullet>{stratum} · absent"
+    finds: |-
+      Hints: <val>{hints}</val>
+      Prospect confirmed: <val>{confirmed}</val> · samplers: <val>{samplers}</val>
+      Finds: <val>{finds}</val>
+    find: "<bullet>{artifact} · stratum {stratum} · {state} · <val>{cells}</val> cells · <val>{conservation}%</val> of <val>{buried}%</val> buried{notes}"
+    note-cleaned: " · cleaned <val>{count}</val>"
+    note-disturbed: " · disturbed before the dig (<val>{count}</val> cells)"
+    note-hurt: " · hurt while digging"
+  find:
+    list: "<header>Recovered finds in {site}</header> (page <val>{page}/{pages}</val>):"
+    row: "<bullet><val>{index}</val> · {artifact} · <accent>{number}"
+    none: "No recovered finds in this ruin."
+    inspect: "Inspect: <accent>/archaeo find info #{serial} <number|uuid>"
+    hold-piece: { sound: none, text: "Hold a recovered Archaeo piece with an existing excavation record." }
+    held: "Held material: <val>{material}"
+    info: |-
+      <header>Find {number}</header> · ruin <accent>{site}</accent>
+      UUID: <val>{id}</val>
+      Artifact: <val>{artifact}</val> · state: <val>{state}</val> · conservation: <val>{conservation}%</val>
+    recovered: "Recovered by: <val>{player}</val> · at: <val>{time}"
+    stored: "<bullet>Stored item: <val>{item}"
+    stored-unknown: "not recorded (legacy find)"
+    current: "<bullet>Current item(s): <val>{items}"
+    current-missing: "<bullet>Current item: artifact ID is absent from artifacts.yml; choose a replacement manually."
+    outside-pool: "<bullet>Stored item is outside the current pool; giving this artifact uses the current pool."
+    unknown-serial: { sound: none, text: "Unknown ruin serial. Use <accent>#12</accent>, for example." }
+    same-number: { sound: none, text: "Several finds share that inventory number; use the full UUID." }
+    unknown: { sound: none, text: "No such find in this ruin. Use <accent>/archaeo find list #{serial}</accent>." }
+    delete-only-recovered: { sound: none, text: "Only recovered finds can be deleted; buried and lost finds are unchanged." }
+    delete-held: { sound: none, text: "This excavation record is held for ownership review and cannot be changed." }
+    delete-confirm: "Delete this piece and its archive row: <accent>/archaeo find delete #{serial} {id} confirm"
+    delete-failed:
+      sound: none
+      text: |-
+        Find deletion failed: {reason}
+        <text>Check <accent>/archaeo find info #{serial} {id}</accent> before retrying; physical cleanup may be incomplete.
+    deleted: |-
+      Deleted <accent>{number}</accent> (<val>{id}</val>) from <accent>{site}</accent>.
+      <text>Dossier backup: <val>{backup}</val>
+      Matching items removed from online players and loaded locations. Offline inventories, unloaded chunks, and previously printed books are not edited.
+    restore-only-recovered: { sound: none, text: "Only an already recovered find can be restored." }
+    restore-held: { sound: none, text: "This excavation record is held for ownership review and cannot be restored." }
+    restore-missing: { sound: none, text: "The original item or artifact definition is missing; restoration was refused." }
+    restore-confirm: |-
+      Restore only if the physical item was lost or consumed. Offline inventories and stored copies are not checked.
+      <text>Restore this same piece to <val>{player}</val>: <accent>/archaeo find restore #{serial} {id} {player} confirm
+    restore-duplicate: { sound: none, text: "An online player already holds this find; restoration was refused." }
+    restore-full: { sound: none, text: "The recipient needs an empty inventory slot; nothing was restored." }
+    restored: "Restored <accent>{number}</accent> to <val>{player}</val> with its original UUID, condition, and history."

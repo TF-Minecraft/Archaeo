@@ -1,7 +1,7 @@
 package net.tfminecraft.archaeo.sketch;
 
+import net.tfminecraft.archaeo.Texts;
 import org.bukkit.Bukkit;
-import org.bukkit.ChatColor;
 import org.bukkit.Material;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.Inventory;
@@ -10,7 +10,6 @@ import org.bukkit.inventory.ItemFlag;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.LeatherArmorMeta;
 
-import java.util.List;
 
 /** Nine pigment columns, with light, normal, and dark shades from top to bottom. */
 final class SketchPalette implements InventoryHolder {
@@ -45,7 +44,7 @@ final class SketchPalette implements InventoryHolder {
 
     /** Opens dyed leather swatches; every icon uses the pigment's RGB colour. */
     void open(Player player) {
-        inventory = Bukkit.createInventory(this, 27, "Sketch palette");
+        inventory = Bukkit.createInventory(this, 27, Texts.menuTitle("sketch.palette.title"));
         for (int slot = 0; slot < inventory.getSize(); slot++) {
             SketchInk ink = inkAt(slot);
             if (ink != null) {
@@ -68,11 +67,10 @@ final class SketchPalette implements InventoryHolder {
         LeatherArmorMeta meta = (LeatherArmorMeta) stack.getItemMeta();
         java.awt.Color rgb = ink.color();
         meta.setColor(org.bukkit.Color.fromRGB(rgb.getRed(), rgb.getGreen(), rgb.getBlue()));
-        meta.setDisplayName((selected ? ChatColor.GOLD : ChatColor.WHITE) + ink.label());
-        meta.setLore(List.of(selected ? ChatColor.GOLD + "Current ink." : ChatColor.GRAY + "Click to use this ink."));
         meta.addItemFlags(ItemFlag.HIDE_ATTRIBUTES, ItemFlag.HIDE_DYE);
         stack.setItemMeta(meta);
-        return stack;
+        return Texts.icon(stack, Texts.lines(
+                selected ? "sketch.palette.current" : "sketch.palette.option", "ink", ink.label()));
     }
 
 }

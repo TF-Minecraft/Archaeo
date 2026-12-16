@@ -90,15 +90,12 @@ public class CatalogValuesTest {
     public void materialDescriptionsAndPanesUseSafeFallbacks() {
         for (String name : new String[]{null, " "}) {
             FindMaterial material = new FindMaterial("bone", name, 1, null, List.of());
-            assertEquals("The piece is clean.", material.firstStepDone());
             assertEquals(Material.WHITE_STAINED_GLASS_PANE, material.cleanPane());
             assertEquals("clean", material.firstStepVerb());
-            assertEquals("Cleaning", material.firstStepGerund());
         }
         assertEquals(Material.WHITE_STAINED_GLASS_PANE,
                 new FindMaterial("bone", "Bone", 1, Material.AIR, List.of()).cleanPane());
         FindMaterial material = new FindMaterial("bone", "BONE", 1, Material.BLUE_STAINED_GLASS_PANE, List.of());
-        assertEquals("The bone is clean.", material.firstStepDone());
         assertEquals(Material.BLUE_STAINED_GLASS_PANE, material.cleanPane());
     }
 

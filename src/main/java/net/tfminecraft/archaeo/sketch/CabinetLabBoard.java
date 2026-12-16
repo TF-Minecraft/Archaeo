@@ -1,11 +1,12 @@
 package net.tfminecraft.archaeo.sketch;
 
+import net.tfminecraft.archaeo.Texts;
+import net.kyori.adventure.text.Component;
 import net.tfminecraft.archaeo.config.FindMaterial;
 import net.tfminecraft.archaeo.config.LabSettings;
 import net.tfminecraft.archaeo.config.LabStain;
 import net.tfminecraft.archaeo.config.LabTool;
 import org.bukkit.Bukkit;
-import org.bukkit.ChatColor;
 import org.bukkit.Location;
 import org.bukkit.NamespacedKey;
 import org.bukkit.inventory.Inventory;
@@ -147,7 +148,7 @@ public final class CabinetLabBoard implements InventoryHolder {
      * @return whether the window opened; another plugin may cancel the open
      */
     boolean open(org.bukkit.entity.Player player) {
-        inventory = Bukkit.createInventory(this, 27, material.firstStepGerund());
+        inventory = Bukkit.createInventory(this, 27, Texts.menuTitle("cabinet.clean.title"));
         fillField();
         fillTools();
         return net.tfminecraft.archaeo.ownership.CharacterActors.open(player, inventory) != null;
@@ -302,9 +303,8 @@ public final class CabinetLabBoard implements InventoryHolder {
      * @return cleaned field pane in the material colour
      */
     private ItemStack cleanPane() {
-        ItemStack stack = new ItemStack(material.cleanPane());
+        ItemStack stack = Texts.icon(material.cleanPane(), Texts.lines("cabinet.clean.clean-pane"));
         ItemMeta meta = stack.getItemMeta();
-        meta.setDisplayName(ChatColor.WHITE + "Clean");
         meta.getPersistentDataContainer().set(kindKey, PersistentDataType.STRING, KIND_CLEAN);
         stack.setItemMeta(meta);
         return stack;
@@ -315,14 +315,13 @@ public final class CabinetLabBoard implements InventoryHolder {
      * @return dirty field pane
      */
     private ItemStack dirtyPane(LabStain stain) {
-        ItemStack stack = new ItemStack(stain.pane());
-        ItemMeta meta = stack.getItemMeta();
-        meta.setDisplayName(ChatColor.GOLD + stain.label());
         LabTool needed = lab.tool(stain.toolId());
         String toolName = needed == null || needed.displayName().isBlank()
                 ? stain.toolId()
                 : needed.displayName();
-        meta.setLore(List.of(ChatColor.GRAY + "Wipe with " + toolName + "."));
+        ItemStack stack = Texts.icon(stain.pane(),
+                Texts.lines("cabinet.clean.dirty-pane", "stain", stain.label(), "tool", toolName));
+        ItemMeta meta = stack.getItemMeta();
         var pdc = meta.getPersistentDataContainer();
         pdc.set(kindKey, PersistentDataType.STRING, KIND_DIRTY);
         pdc.set(stainKey, PersistentDataType.STRING, stain.id());
@@ -335,17 +334,13 @@ public final class CabinetLabBoard implements InventoryHolder {
      * @return labelled tool that stays on the rack
      */
     private ItemStack toolStack(LabTool tool) {
-        ItemStack stack = new ItemStack(tool.item());
-        ItemMeta meta = stack.getItemMeta();
         String name = tool.displayName().isBlank()
                 ? tool.id()
                 : tool.displayName();
-        meta.setDisplayName(ChatColor.WHITE + name);
-        List<String> lore = new ArrayList<>();
-        lore.add(ChatColor.GRAY + "Click to pick up.");
-        lore.add(ChatColor.GRAY + "Click the dirt to clean it.");
-        addDescription(lore, tool.description());
-        meta.setLore(lore);
+        List<Component> lines = Texts.lines("cabinet.clean.tool", "tool", name);
+        addDescription(lines, tool.description());
+        ItemStack stack = Texts.icon(tool.item(), lines);
+        ItemMeta meta = stack.getItemMeta();
         var pdc = meta.getPersistentDataContainer();
         pdc.set(kindKey, PersistentDataType.STRING, KIND_TOOL);
         pdc.set(toolKey, PersistentDataType.STRING, tool.id());
@@ -378,10 +373,10 @@ public final class CabinetLabBoard implements InventoryHolder {
     /**
      * Appends the configured how-to under the pick-up lines. Only these GUI copies carry it.
      *
-     * @param lore lore being built
+     * @param lines lore being built
      * @param text tool description, or blank
      */
-    private static void addDescription(List<String> lore, String text) {
+    private static void addDescription(List<Component> lines, String text) {
         if (text.isBlank()) {
             return;
         }
@@ -390,19 +385,19 @@ public final class CabinetLabBoard implements InventoryHolder {
             if (trimmed.isEmpty()) {
                 continue;
             }
-            wrap(lore, trimmed);
+            wrap(lines, trimmed);
         }
     }
 
     /**
-     * @param lore lore being built
+     * @param lines lore being built
      * @param text one paragraph
      */
-    private static void wrap(List<String> lore, String text) {
+    private static void wrap(List<Component> lines, String text) {
         StringBuilder line = new StringBuilder();
         for (String word : text.split("\\s+")) {
             if (line.length() > 0 && line.length() + word.length() + 1 > 34) {
-                lore.add(ChatColor.DARK_GRAY + line.toString());
+                lines.addAll(Texts.lines("cabinet.clean.tool-note", "line", line));
                 line.setLength(0);
             }
             if (line.length() > 0) {
@@ -411,6 +406,6 @@ public final class CabinetLabBoard implements InventoryHolder {
             line.append(word);
         }
         // A trimmed, non-empty paragraph always leaves its last words here.
-        lore.add(ChatColor.DARK_GRAY + line.toString());
+        lines.addAll(Texts.lines("cabinet.clean.tool-note", "line", line));
     }
 }

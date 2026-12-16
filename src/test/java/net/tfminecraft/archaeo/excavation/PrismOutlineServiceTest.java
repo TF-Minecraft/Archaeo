@@ -1,5 +1,6 @@
 package net.tfminecraft.archaeo.excavation;
 
+import net.tfminecraft.archaeo.Said;
 import net.tfminecraft.archaeo.config.CatalogRegistry;
 import net.tfminecraft.archaeo.config.LimitsSettings;
 import net.tfminecraft.archaeo.config.PickSettings;
@@ -32,6 +33,7 @@ import static org.junit.Assert.*;
 import static org.mockito.Mockito.*;
 
 public class PrismOutlineServiceTest {
+    @org.junit.Rule public final Said said = new Said();
     private ServerMock server;
     private WorldMock world;
     private JavaPlugin plugin;
@@ -185,11 +187,11 @@ public class PrismOutlineServiceTest {
         List<BlockDisplay> current = bars();
         site.setWorldName("other-world");
         service.show(viewer, site);
-        verify(viewer).sendMessage("That excavation is in another world.");
+        Said.once(viewer, "That excavation is in another world.");
         site.setWorldName(world.getName());
         site.getStrata().clear();
         service.show(viewer, site);
-        verify(viewer).sendMessage("This site has no excavated strata to outline.");
+        Said.once(viewer, "This site has no excavated strata to outline.");
         assertEquals(current.size(), bars().size());
         for (BlockDisplay bar : current) assertFalse(bar.isDead());
     }
@@ -220,7 +222,7 @@ public class PrismOutlineServiceTest {
             assertTrue("No bar runs upwards", bar.getTransformation().getScale().y < 1);
         }
         assertEquals(Set.of(41.0, 50.0), bars.stream().map(bar -> bar.getLocation().getY()).collect(Collectors.toSet()));
-        verify(viewer).sendMessage("Excavation limits shown for 1 seconds.");
+        Said.once(viewer, "Excavation limits shown for 1 seconds.");
     }
 
     private void configure(LimitsSettings limits) {

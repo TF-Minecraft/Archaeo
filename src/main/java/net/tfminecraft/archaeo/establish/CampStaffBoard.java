@@ -1,17 +1,17 @@
 package net.tfminecraft.archaeo.establish;
 
+import net.tfminecraft.archaeo.Texts;
+import net.kyori.adventure.text.Component;
 import net.tfminecraft.archaeo.config.EstablishSettings;
 import net.tfminecraft.archaeo.model.Site;
 import net.tfminecraft.archaeo.model.SiteRole;
 import org.bukkit.Bukkit;
-import org.bukkit.ChatColor;
 import org.bukkit.Material;
 import org.bukkit.OfflinePlayer;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.Inventory;
 import org.bukkit.inventory.InventoryHolder;
 import org.bukkit.inventory.ItemStack;
-import org.bukkit.inventory.meta.ItemMeta;
 import org.bukkit.inventory.meta.SkullMeta;
 
 import java.util.ArrayList;
@@ -69,7 +69,7 @@ public final class CampStaffBoard implements InventoryHolder {
     public void open(Player player, Site site) {
         roster.clear();
         roster.addAll(CampNames.roster(site));
-        inventory = Bukkit.createInventory(this, 27, "Staff");
+        inventory = Bukkit.createInventory(this, 27, Texts.menuTitle("staff-menu.title"));
         int shown = Math.min(roster.size(), ROSTER_SLOTS);
         for (int i = 0; i < shown; i++) {
             inventory.setItem(i, head(player, site, roster.get(i)));
@@ -77,10 +77,7 @@ public final class CampStaffBoard implements InventoryHolder {
         if (director) {
             inventory.setItem(SLOT_ADD, addItem());
         }
-        inventory.setItem(SLOT_BACK, named(
-                Material.BARRIER,
-                ChatColor.WHITE + "Back",
-                ChatColor.GRAY + "Return to the excavation board."));
+        inventory.setItem(SLOT_BACK, Texts.button(Material.BARRIER, "back", "board.back"));
         net.tfminecraft.archaeo.ownership.CharacterActors.open(player, inventory);
     }
 
@@ -107,18 +104,10 @@ public final class CampStaffBoard implements InventoryHolder {
      */
     private ItemStack addItem() {
         if (staffFull()) {
-            return named(
-                    Material.ARMOR_STAND,
-                    ChatColor.WHITE + "Staff is full",
-                    ChatColor.GRAY + "This excavation holds " + maxStaff
-                            + (maxStaff == 1 ? " person." : " people."),
-                    ChatColor.DARK_GRAY + "Remove someone before adding.");
+            return Texts.icon(Material.ARMOR_STAND,
+                    Texts.lines(maxStaff == 1 ? "staff-menu.full-one" : "staff-menu.full", "count", maxStaff));
         }
-        return named(
-                Material.ARMOR_STAND,
-                ChatColor.WHITE + "Add worker",
-                ChatColor.GRAY + "Type their name in chat.",
-                ChatColor.DARK_GRAY + "They may then work on the dig site.");
+        return Texts.icon(Material.ARMOR_STAND, Texts.lines("staff-menu.add"));
     }
 
     /**
@@ -133,28 +122,10 @@ public final class CampStaffBoard implements InventoryHolder {
         OfflinePlayer owner = Bukkit.getOfflinePlayer(site.getActorRefs().containsKey(member)?site.getActorRefs().get(member).ownerId():member);
         meta.setOwningPlayer(owner);
         SiteRole role = site.roleOf(member);
-        meta.setDisplayName(ChatColor.WHITE + CampNames.of(viewer, member));
-        List<String> lore = new ArrayList<>();
-        lore.add((role == SiteRole.DIRECTOR ? ChatColor.GOLD : ChatColor.GRAY) + role.displayName());
-        lore.add(ChatColor.DARK_GRAY + role.duty());
-        lore.add(ChatColor.DARK_GRAY + (director ? "Click to open their file." : "Click to read their file."));
-        meta.setLore(lore);
         stack.setItemMeta(meta);
-        return stack;
-    }
-
-    /**
-     * @param material icon
-     * @param name display name
-     * @param lore extra lines
-     * @return stack
-     */
-    private static ItemStack named(Material material, String name, String... lore) {
-        ItemStack stack = new ItemStack(material);
-        ItemMeta meta = stack.getItemMeta();
-        meta.setDisplayName(name);
-        meta.setLore(List.of(lore));
-        stack.setItemMeta(meta);
-        return stack;
+        List<Component> lines = Texts.lines(role == SiteRole.DIRECTOR ? "staff-menu.director" : "staff-menu.member",
+                "player", CampNames.of(viewer, member), "role", Texts.role(role), "duty", Texts.duty(role));
+        lines.addAll(Texts.lines(director ? "staff-menu.open-file" : "staff-menu.read-file"));
+        return Texts.icon(stack, lines);
     }
 }

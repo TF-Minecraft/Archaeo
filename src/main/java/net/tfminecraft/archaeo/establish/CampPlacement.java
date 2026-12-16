@@ -3,12 +3,13 @@ package net.tfminecraft.archaeo.establish;
 import org.bukkit.block.data.BlockData;
 
 import java.util.List;
+import java.util.Locale;
 
 /**
  * Client-only camp ghost plus a short reason the player can act on.
  *
  * @param allowed whether confirming would succeed
- * @param reason action-bar / chat line
+ * @param issue rule that failed, or {@code null} when allowed
  * @param ghosts blocks to send to this player only
  * @param originX template origin X (look-at, after clamp)
  * @param originY template origin Y
@@ -16,7 +17,7 @@ import java.util.List;
  */
 public record CampPlacement(
         boolean allowed,
-        String reason,
+        Issue issue,
         List<Ghost> ghosts,
         int originX,
         int originY,
@@ -35,38 +36,29 @@ public record CampPlacement(
     }
 
     /**
-     * Chunk or terrain rule that failed, in priority order for the action bar.
+     * Chunk or terrain rule that failed, in priority order for the boss bar.
      */
     public enum Issue {
         /** Crosshair did not hit a block. */
-        LOOK_MISS("Aim so the ghost sits where you want it."),
+        LOOK_MISS,
         /** Aimed chunk is the archaeological dig. */
-        ON_DIG("The camp cannot sit on the dig."),
+        ON_DIG,
         /** Ruin or camp already registered here. */
-        OCCUPIED("That chunk is already used."),
+        OCCUPIED,
         /** Not a side-adjacent neighbor of the confirmed ruin. */
-        NOT_NEIGHBOR("Look at a chunk that shares a side with the dig."),
+        NOT_NEIGHBOR,
         /** A template cell is not free. */
-        BLOCKED("Something already occupies that space."),
+        BLOCKED,
         /** Ground under a floor piece is water or lava. */
-        FLUID("Need solid ground, not water or lava."),
+        FLUID,
         /** Floor piece would float. */
-        UNSUPPORTED("Uneven ground; the camp would float.");
-
-        private final String message;
+        UNSUPPORTED;
 
         /**
-         * @param message English line for HUD and chat
+         * @return message that says what to do about it
          */
-        Issue(String message) {
-            this.message = message;
-        }
-
-        /**
-         * @return English line for HUD and chat
-         */
-        public String message() {
-            return message;
+        String key() {
+            return "camp.refused." + name().toLowerCase(Locale.ROOT).replace('_', '-');
         }
     }
 }

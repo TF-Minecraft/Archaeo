@@ -1,5 +1,7 @@
 package net.tfminecraft.archaeo.excavation;
 
+import net.tfminecraft.archaeo.Texts;
+import net.tfminecraft.tlibs.feedback.MessageType;
 import net.tfminecraft.archaeo.config.CatalogRegistry;
 import net.tfminecraft.archaeo.config.CueSettings;
 import net.tfminecraft.archaeo.config.DigClass;
@@ -13,8 +15,6 @@ import net.tfminecraft.archaeo.model.Site;
 import net.tfminecraft.archaeo.model.WorkerRecord;
 import net.tfminecraft.archaeo.site.SiteClosure;
 import net.tfminecraft.archaeo.site.SiteRepository;
-import net.md_5.bungee.api.ChatMessageType;
-import net.md_5.bungee.api.chat.TextComponent;
 import org.bukkit.Bukkit;
 import org.bukkit.Color;
 import org.bukkit.Location;
@@ -69,6 +69,8 @@ public class HandPickService {
      * mining unlock (another plugin could restore the modifier).
      */
     private static final int RECHECK_TICKS = 20;
+    /** Ticks before an unchanged HUD line is sent again. */
+    private static final int HUD_REFRESH_TICKS = 10;
 
     private final JavaPlugin plugin;
     private final net.tfminecraft.archaeo.ownership.CharacterWork identity;
@@ -174,7 +176,7 @@ public class HandPickService {
             return;
         }
         if (!site.mayWork(net.tfminecraft.archaeo.ownership.CharacterActors.id(site, player))) {
-            warn(player, "You are not authorised to work on this excavation.");
+            warn(player, "general.not-authorised");
             return;
         }
         ExcavationTool tool = tools.match(player.getInventory().getItemInMainHand()).orElse(null);
@@ -183,7 +185,7 @@ public class HandPickService {
         }
         ensureJornada(site, player.getWorld());
         if (!hasWorkday(site, tool.jornadaCost())) {
-            warn(player, "The excavation work day is over.");
+            warn(player, "dig.work-day-over");
             return;
         }
         Cycle existing = cycles.get(player.getUniqueId());
@@ -395,7 +397,7 @@ public class HandPickService {
                     block.getZ()).orElse(null);
             if (heldSite != null && !heldSite.mayWork(net.tfminecraft.archaeo.ownership.CharacterActors.id(heldSite, player))) {
                 cycles.remove(entry.getKey());
-                warn(player, "You are not authorised to work on this excavation.");
+                warn(player, "general.not-authorised");
                 continue;
             }
             if (gameTick - cycle.lastActiveTick > ACTIVE_HOLD_TICKS) {
@@ -683,13 +685,13 @@ public class HandPickService {
             return;
         }
         if (!site.mayWork(net.tfminecraft.archaeo.ownership.CharacterActors.id(site, player))) {
-            warn(player, "You are not authorised to work on this excavation.");
+            warn(player, "general.not-authorised");
             return;
         }
         ensureJornada(site, player.getWorld());
         int cost = cycle.tool.jornadaCost();
         if (!spendWorkday(site, cost)) {
-            warn(player, "The excavation work day is over.");
+            warn(player, "dig.work-day-over");
             return;
         }
         List<Block> lifted = LiftPlan.cells(site, block, cycle.tool, late);
@@ -746,9 +748,9 @@ public class HandPickService {
         if (!settings.neighborTraces()) {
             return;
         }
-        String line = NeighborTraces.chatLine(catalogs, NeighborTraces.count(site, catalogs, origin));
-        if (line != null) {
-            player.sendMessage(line);
+        Map<String, Integer> traces = NeighborTraces.count(site, catalogs, origin);
+        if (!traces.isEmpty()) {
+            Texts.info(player, "dig.traces", "traces", NeighborTraces.joined(catalogs, traces));
         }
     }
 
@@ -811,7 +813,7 @@ public class HandPickService {
                 0.18,
                 0,
                 new Particle.DustOptions(Color.fromRGB(160, 210, 255), 1.15f));
-        player.sendTitle("", "Soon", 0, 10, 4);
+        Texts.subtitle(player, "dig.soon", 0, 10, 4);
     }
 
     /**
@@ -841,7 +843,7 @@ public class HandPickService {
                 0,
                 new Particle.DustOptions(Color.fromRGB(255, 210, 70), 1.45f));
         player.spawnParticle(Particle.END_ROD, at, 6, 0.2, 0.15, 0.2, 0.02);
-        player.sendTitle("", "Release", 0, 16, 6);
+        Texts.subtitle(player, "dig.release", 0, 16, 6);
     }
 
     /**
@@ -900,26 +902,49 @@ public class HandPickService {
             return;
         }
         if (!site.mayWork(net.tfminecraft.archaeo.ownership.CharacterActors.id(site, player))) {
-            player.spigot().sendMessage(
-                    ChatMessageType.ACTION_BAR,
-                    new TextComponent("Not authorised to work here"));
+            sendHud(player, "dig.hud-not-authorised");
             return;
         }
         ensureJornada(site, player.getWorld());
         String layer = site.stratumAt(target.getY()).getId();
         String pick = settings.unlimitedWorkday() ? "∞" : String.valueOf(site.getJornadaPickLeft());
-        String text = "STRATUM " + layer + "  ⛏ " + pick;
         BuriedFind aimed = site.findAt(new BlockCell(target.getX(), target.getY(), target.getZ())).orElse(null);
         if (aimed != null && aimed.getState() != FindState.HIDDEN && aimed.getState() != FindState.RECOVERED) {
-            text += "  " + aimed.getConservation() + "%";
-        } else if (settings.neighborTraces()) {
-            Block opened = openedPrismCell(player, site, cycle, target);
-            if (opened != null) {
-                text += "  " + NeighborTraces.hudFragment(
-                        catalogs, NeighborTraces.count(site, catalogs, opened));
-            }
+            sendHud(player, "dig.hud-condition", "stratum", layer, "actions", pick, "conservation", aimed.getConservation());
+            return;
         }
-        player.spigot().sendMessage(ChatMessageType.ACTION_BAR, new TextComponent(text));
+        Block opened = settings.neighborTraces() ? openedPrismCell(player, site, cycle, target) : null;
+        if (opened == null) {
+            sendHud(player, "dig.hud", "stratum", layer, "actions", pick);
+            return;
+        }
+        Map<String, Integer> traces = NeighborTraces.count(site, catalogs, opened);
+        if (traces.isEmpty()) {
+            sendHud(player, "dig.hud-clear", "stratum", layer, "actions", pick);
+        } else {
+            sendHud(player, "dig.hud-traces", "stratum", layer, "actions", pick,
+                    "traces", NeighborTraces.joined(catalogs, traces));
+        }
+    }
+
+    /**
+     * Shows a HUD line at once when it changed, otherwise every {@link #HUD_REFRESH_TICKS}: it stays
+     * on screen longer than that, and formatting it for every player on every tick is wasted work.
+     *
+     * @param player viewer
+     * @param key message
+     * @param values its placeholders
+     */
+    private void sendHud(Player player, String key, Object... values) {
+        HeldState state = state(player);
+        List<Object> line = new ArrayList<>(List.of(values));
+        line.add(key);
+        if (line.equals(state.hud) && gameTick - state.hudTick < HUD_REFRESH_TICKS) {
+            return;
+        }
+        state.hud = line;
+        state.hudTick = gameTick;
+        Texts.get(key, MessageType.PROGRESS, values).send(player);
     }
 
     /**
@@ -955,16 +980,16 @@ public class HandPickService {
 
     /**
      * @param player viewer
-     * @param message English line
+     * @param key message; chat, because the HUD holds the action bar
      */
-    private void warn(Player player, String message) {
+    private void warn(Player player, String key) {
         long now = clock.getAsLong();
         Long previous = lastWarn.get(player.getUniqueId());
         if (previous != null && now - previous < WARN_MS) {
             return;
         }
         lastWarn.put(player.getUniqueId(), now);
-        player.sendMessage(message);
+        Texts.error(player, key);
     }
 
     /**
@@ -981,6 +1006,9 @@ public class HandPickService {
         /** Whether the mining lock was last seen absent, at {@link #unlockedTick}. */
         private boolean unlocked;
         private int unlockedTick;
+        /** The HUD line last sent, at {@link #hudTick}, or {@code null}. */
+        private List<Object> hud;
+        private int hudTick;
 
         /**
          * @param player online player object

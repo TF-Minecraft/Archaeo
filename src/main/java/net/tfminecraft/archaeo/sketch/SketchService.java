@@ -1,5 +1,7 @@
 package net.tfminecraft.archaeo.sketch;
 
+import net.tfminecraft.archaeo.Texts;
+import net.tfminecraft.tlibs.feedback.MessageType;
 import net.tfminecraft.archaeo.config.ArtifactTemplate;
 import net.tfminecraft.archaeo.config.CatalogRegistry;
 import net.tfminecraft.archaeo.config.SketchSettings;
@@ -41,6 +43,7 @@ import org.bukkit.scheduler.BukkitTask;
 
 import java.io.IOException;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
@@ -78,6 +81,8 @@ public class SketchService {
     private final Map<UUID, SketchSession> sessions = new HashMap<>();
     private final Map<Integer, SketchSheet> sheets = new HashMap<>();
     private final Map<UUID, BossBar> bars = new HashMap<>();
+    /** What each bar in {@link #bars} says. */
+    private final Map<UUID, List<Object>> barContents = new HashMap<>();
     /** Newest queued {@link #stampKitsLater} request per player; an older one leaves the pass to it. */
     private final Map<UUID, Object> kitPasses = new HashMap<>();
     private BukkitTask task;
@@ -190,12 +195,12 @@ public class SketchService {
     public void begin(Player player) {
         ItemStack hand = player.getInventory().getItemInMainHand();
         if (editing(player)) {
-            player.sendMessage(ChatColor.GRAY + "Switch the map away to save. Left-click, then type sign to lock it.");
+            Texts.info(player, "sketch.how-to-save");
             return;
         }
         if (isSketchMap(hand)) {
             if (isSigned(hand)) {
-                player.sendMessage(ChatColor.GRAY + "This sketch is signed. It cannot be edited.");
+                Texts.error(player, "sketch.already-signed");
                 hydrate(hand);
                 return;
             }
@@ -240,22 +245,22 @@ public class SketchService {
         }
         if (supplies.isPaper(cursor) && supplies.isPencil(slot)) {
             if (supplies.isSpent(slot)) {
-                player.sendMessage(ChatColor.GOLD + "This pencil is spent.");
+                Texts.error(player, "sketch.pencil-spent");
                 return true;
             }
             supplies.wear(player, slot);
             becomeSketch(player, cursor);
-            player.sendMessage(ChatColor.GOLD + "Field sketch ready. Hold it to draw.");
+            Texts.success(player, "sketch.ready");
             return true;
         }
         if (supplies.isPencil(cursor) && supplies.isPaper(slot)) {
             if (supplies.isSpent(cursor)) {
-                player.sendMessage(ChatColor.GOLD + "This pencil is spent.");
+                Texts.error(player, "sketch.pencil-spent");
                 return true;
             }
             supplies.wear(player, cursor);
             becomeSketch(player, slot);
-            player.sendMessage(ChatColor.GOLD + "Field sketch ready. Hold it to draw.");
+            Texts.success(player, "sketch.ready");
             return true;
         }
         return false;
@@ -338,7 +343,7 @@ public class SketchService {
         }
         ItemStack hand = player.getInventory().getItemInMainHand();
         if (!recovered.isRecovered(hand)) {
-            player.sendMessage(ChatColor.GOLD + "Bring an artifact.");
+            Texts.denied(player, "cabinet.bring-artifact");
             return true;
         }
         UUID findId = recovered.findIdOf(hand);
@@ -346,11 +351,11 @@ public class SketchService {
         Site site = siteId == null ? null : sites.findById(siteId).orElse(null);
         BuriedFind find = site == null ? null : site.findById(findId).orElse(null);
         if (find == null) {
-            player.sendMessage(ChatColor.GOLD + "This piece is not in the excavation archive.");
+            Texts.error(player, "cabinet.not-in-archive");
             return true;
         }
         if (recordComplete(find)) {
-            player.sendMessage(ChatColor.GOLD + "The record on this piece is complete.");
+            Texts.info(player, "cabinet.complete");
             return true;
         }
         if (lab.tryStart(player, block, site, find)) {
@@ -480,16 +485,15 @@ public class SketchService {
         Site site = sites.findById(cabinet.siteId()).orElse(null);
         BuriedFind find = site == null ? null : site.findById(cabinet.findId()).orElse(null);
         if (find == null) {
-            refuseRegister(player, "This piece is not in the excavation archive.");
+            refuseRegister(player, "cabinet.not-in-archive");
             return;
         }
         if (!recovered.isInMainHand(player, find.getId())) {
-            refuseRegister(player, "Keep the artifact in your hand.");
+            refuseRegister(player, "cabinet.keep-in-hand");
             return;
         }
         if (!find.isLabCleaned()) {
-            refuseRegister(player, "Clean the piece at the cabinet first.");
-            player.sendMessage(ChatColor.GRAY + "Use the cabinet with this in hand. (1/3)");
+            refuseRegister(player, "cabinet.register.clean-first");
             return;
         }
         if (find.hasFieldSketch()) {
@@ -499,12 +503,12 @@ public class SketchService {
         // The top slot only ever accepts inked, signed drawings (see acceptFinishedDrawing).
         ItemStack sketch = top.getItem(SketchCabinet.SLOT_SKETCH);
         if (!isSigned(sketch)) {
-            refuseRegister(player, "Place the drawing in the top slot.");
+            refuseRegister(player, "cabinet.register.no-drawing");
             return;
         }
         UUID bound = boundFindId(sketch);
         if (bound != null && !bound.equals(find.getId())) {
-            refuseRegister(player, "This drawing already records a different find.");
+            refuseRegister(player, "cabinet.register.other-find");
             return;
         }
         bindSketch(sketch, find, site);
@@ -514,9 +518,8 @@ public class SketchService {
         ArtifactTemplate template = catalogs.artifact(find.getArtifactId());
         String grade = catalogs.pick().conservation().gradeLabel(find.getConservation());
         recovered.refreshCarried(player, site, find, template, grade, catalogs);
-        player.sendMessage(ChatColor.GOLD + "Drawing registered for "
-                + recovered.labelOf(player.getInventory().getItemInMainHand()) + ". (2/3)");
-        player.sendMessage(ChatColor.GRAY + "Use the cabinet with this in hand for a reading. (3/3)");
+        Texts.success(player, "cabinet.register.done",
+                "find", recovered.labelOf(player.getInventory().getItemInMainHand()));
         handBackCabinet(player, top);
         CabinetCues.complete(plugin, player);
     }
@@ -531,11 +534,11 @@ public class SketchService {
      */
     private void beginCabinetReading(Player player, Inventory top, Site site, BuriedFind find) {
         if (catalogs.nextOpenType(find) == null) {
-            player.sendMessage(ChatColor.GOLD + "The record on this piece is complete.");
+            Texts.info(player, "cabinet.complete");
             return;
         }
         if (!site.mayCatalog(net.tfminecraft.archaeo.ownership.CharacterActors.id(site, player))) {
-            player.sendMessage(ChatColor.GOLD + "You are not authorised to write this record.");
+            Texts.error(player, "cabinet.not-authorised");
             return;
         }
         if (top != null) {
@@ -560,10 +563,10 @@ public class SketchService {
      * Chat plus the villager refusal so a failed place or Register click is obvious.
      *
      * @param player cataloguer
-     * @param message gold line
+     * @param key message
      */
-    private void refuseRegister(Player player, String message) {
-        player.sendMessage(ChatColor.GOLD + message);
+    private void refuseRegister(Player player, String key) {
+        Texts.error(player, key);
         player.playSound(player.getLocation(), Sound.ENTITY_VILLAGER_NO, SoundCategory.PLAYERS, 0.8f, 1f);
     }
 
@@ -576,11 +579,11 @@ public class SketchService {
      */
     private boolean acceptFinishedDrawing(Player player, ItemStack stack) {
         if (!isSigned(stack)) {
-            refuseRegister(player, "That cannot be registered.");
+            refuseRegister(player, "cabinet.register.not-a-drawing");
             return false;
         }
         if (!sheetOf(stack).hasInk()) {
-            refuseRegister(player, "That drawing is still blank.");
+            refuseRegister(player, "cabinet.register.blank");
             return false;
         }
         return true;
@@ -679,9 +682,7 @@ public class SketchService {
         SketchSession captured = new SketchSession(view, sheets.get(view.getId())); captured.setActor(identity.capture(player));
         sessions.put(player.getUniqueId(), captured);
         freeze(player);
-        player.sendMessage(ChatColor.GOLD + "Editing field sketch.");
-        player.sendMessage(ChatColor.WHITE + "Sneak paints. Right-click erases. Space opens the ink palette.");
-        player.sendMessage(ChatColor.WHITE + "Switch the item away to save. Left-click, then type sign to lock.");
+        Texts.info(player, "sketch.editing");
     }
 
     /**
@@ -714,7 +715,7 @@ public class SketchService {
         writeItem(target, session.sheet(), isSigned(target), authorOf(target));
         deleteAutosave(session.view().getId());
         if (announce) {
-            player.sendMessage(ChatColor.GRAY + "Sketch saved.");
+            Texts.success(player, "sketch.saved");
         }
     }
 
@@ -821,8 +822,7 @@ public class SketchService {
             return;
         }
         session.setAwaitingSign(true);
-        player.sendMessage(ChatColor.GOLD + "Lock this sketch forever?");
-        player.sendMessage(ChatColor.WHITE + "Type sign to finish, or cancel to keep editing.");
+        Texts.prompt(player, "sketch.sign-ask");
     }
 
     /**
@@ -837,11 +837,11 @@ public class SketchService {
         }
         if (raw.equalsIgnoreCase("cancel")) {
             session.setAwaitingSign(false);
-            player.sendMessage(ChatColor.GRAY + "Still editing.");
+            Texts.info(player, "sketch.still-editing");
             return true;
         }
         if (!raw.equalsIgnoreCase("sign")) {
-            player.sendMessage(ChatColor.WHITE + "Type sign to finish, or cancel to keep editing.");
+            Texts.prompt(player, "sketch.sign-again");
             return true;
         }
         if (!session.sheet().hasInk()) {
@@ -853,12 +853,12 @@ public class SketchService {
         ItemStack sketch = findSaveTarget(player, session);
         if (sketch == null) {
             leave(player, false, (ItemStack) null);
-            player.sendMessage(ChatColor.GOLD + "The sketch is no longer with you. Nothing was signed.");
+            Texts.error(player, "sketch.sign-gone");
             return true;
         }
         writeItem(sketch, session.sheet(), true, net.tfminecraft.tlibs.character.Characters.displayName(player));
         leave(player, false, sketch);
-        player.sendMessage(ChatColor.GOLD + "Sketch signed. It can no longer be edited.");
+        Texts.success(player, "sketch.signed");
         return true;
     }
 
@@ -868,8 +868,7 @@ public class SketchService {
      * @param player editor
      */
     private void refuseBlankSign(Player player) {
-        player.sendMessage(ChatColor.GOLD + "The sheet is still blank. Draw something first.");
-        player.sendMessage(ChatColor.GRAY + "Sneak paints. Right-click erases.");
+        Texts.error(player, "sketch.sign-blank");
     }
 
     /**
@@ -1119,18 +1118,24 @@ public class SketchService {
         bar.setVisible(true);
         bar.setProgress(1.0);
         bar.setColor(player.getCurrentInput().isSneak() ? BarColor.GREEN : BarColor.WHITE);
-        bar.setTitle(ChatColor.WHITE
-                + (session.awaitingSign()
-                ? "Type sign to lock, or cancel"
-                : session.ink().label()
-                + "  " + session.cursorX() + "," + session.cursorY()
-                + "  ·  sneak paints  ·  right-click erases  ·  space palette  ·  left-click signs"));
+        // Built again only when it would read differently, not on every tick of the editor.
+        List<Object> shown = session.awaitingSign()
+                ? List.of(true)
+                : List.of(session.ink(), session.cursorX(), session.cursorY());
+        if (shown.equals(barContents.put(player.getUniqueId(), shown))) {
+            return;
+        }
+        bar.setTitle((session.awaitingSign()
+                ? Texts.get("sketch.hud-sign", MessageType.PROGRESS)
+                : Texts.get("sketch.hud", MessageType.PROGRESS,
+                        "ink", session.ink().label(), "x", session.cursorX(), "y", session.cursorY())).legacy());
     }
 
     /**
      * @param player editor
      */
     private void hideHud(Player player) {
+        barContents.remove(player.getUniqueId());
         BossBar bar = bars.remove(player.getUniqueId());
         if (bar == null) {
             return;
@@ -1470,7 +1475,7 @@ public class SketchService {
                 ? player.getInventory().getItemInOffHand()
                 : player.getInventory().getItemInMainHand();
         if (supplies.isSpent(pencil)) {
-            player.sendMessage(ChatColor.GOLD + "This pencil is spent.");
+            Texts.error(player, "sketch.pencil-spent");
             return false;
         }
         consumeOne(paper);
@@ -1497,7 +1502,7 @@ public class SketchService {
             }
             giveOrDrop(player, map);
         }
-        player.sendMessage(ChatColor.GOLD + "Field sketch ready. Hold it to draw.");
+        Texts.success(player, "sketch.ready");
         enter(player, player.getInventory().getItemInMainHand());
         return true;
     }

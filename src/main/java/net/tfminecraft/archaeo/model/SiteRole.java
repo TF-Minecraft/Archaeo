@@ -19,28 +19,22 @@ import java.util.Locale;
  */
 public enum SiteRole {
     /** Owns the project. Never assigned by hand; it follows the camp. */
-    DIRECTOR("director", "Director", true, "Runs the project and the staff."),
+    DIRECTOR("director", true),
     /** Full field work: opens the cut and lifts pieces. */
-    ARCHAEOLOGIST("archaeologist", "Archaeologist", true, "May dig the cut and lift finds."),
+    ARCHAEOLOGIST("archaeologist", true),
     /** Moves spoil only; the brush stays with the archaeologists. */
-    EXCAVATOR("excavator", "Excavator", false, "May dig the cut, but not lift finds.");
+    EXCAVATOR("excavator", false);
 
     private final String yamlKey;
-    private final String displayName;
     private final boolean mayRecover;
-    private final String duty;
 
     /**
      * @param yamlKey stable id written to the dossier
-     * @param displayName label shown on boards
      * @param mayRecover whether the brush may clean and lift a find
-     * @param duty one-line description for board lore
      */
-    SiteRole(String yamlKey, String displayName, boolean mayRecover, String duty) {
+    SiteRole(String yamlKey, boolean mayRecover) {
         this.yamlKey = yamlKey;
-        this.displayName = displayName;
         this.mayRecover = mayRecover;
-        this.duty = duty;
     }
 
     /**
@@ -48,13 +42,6 @@ public enum SiteRole {
      */
     public String yamlKey() {
         return yamlKey;
-    }
-
-    /**
-     * @return label shown on boards
-     */
-    public String displayName() {
-        return displayName;
     }
 
     /**
@@ -71,13 +58,6 @@ public enum SiteRole {
      */
     public boolean mayCatalog() {
         return mayRecover;
-    }
-
-    /**
-     * @return one-line description for board lore
-     */
-    public String duty() {
-        return duty;
     }
 
     /**

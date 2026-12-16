@@ -1,5 +1,6 @@
 package net.tfminecraft.archaeo.site;
 
+import net.tfminecraft.archaeo.Said;
 import net.tfminecraft.archaeo.model.*;
 import org.bukkit.Location;
 import org.bukkit.configuration.file.YamlConfiguration;
@@ -19,6 +20,7 @@ import java.util.UUID;
 import static org.junit.Assert.*;
 
 public class SiteClosureTest {
+    @org.junit.Rule public final Said said = new Said();
     private ServerMock server;
     private WorldMock world;
     private JavaPlugin plugin;
@@ -47,8 +49,8 @@ public class SiteClosureTest {
         director.teleport(new Location(world, 500, 5, 500));
         find.setState(FindState.RECOVERED);
         assertTrue(SiteClosure.settle(sites, site));
-        for (PlayerMock told : new PlayerMock[]{corner, onCut, director}) assertTrue(told.getName(), told.nextMessage().contains("Ford is exhausted"));
-        assertNull(eastOnly.nextMessage()); assertNull(northOnly.nextMessage());
+        for (PlayerMock told : new PlayerMock[]{corner, onCut, director}) assertTrue(told.getName(), Said.next(told).contains("Ford is exhausted"));
+        assertNull(Said.next(eastOnly)); assertNull(Said.next(northOnly));
     }
 
     @Test
@@ -58,9 +60,9 @@ public class SiteClosureTest {
         site.setWorldName("archive_world"); site.getExcavators().add(net.tfminecraft.archaeo.CharacterTestSupport.actor(site, worker.getUniqueId()));
         find.setState(FindState.RECOVERED);
         assertTrue(SiteClosure.settle(sites, site));
-        assertTrue(director.nextMessage().contains("is exhausted")); assertNull(director.nextMessage());
-        assertTrue(worker.nextMessage().contains("is exhausted"));
-        assertNull(bystander.nextMessage());
+        assertTrue(Said.next(director).contains("is exhausted")); assertNull(Said.next(director));
+        assertTrue(Said.next(worker).contains("is exhausted"));
+        assertNull(Said.next(bystander));
     }
 
     @Test
@@ -76,7 +78,7 @@ public class SiteClosureTest {
         assertNull(loaded.getWorldName()); assertNull(loaded.getDirector());
         assertTrue(SiteClosure.settle(sites, loaded));
         // The director's own line went with the edit; planting the camp also enrolled them as an excavator.
-        for (PlayerMock told : new PlayerMock[]{worker, director}) { assertTrue(told.nextMessage().contains("Ford is exhausted")); assertNull(told.nextMessage()); }
+        for (PlayerMock told : new PlayerMock[]{worker, director}) { assertTrue(Said.next(told).contains("Ford is exhausted")); assertNull(Said.next(told)); }
         sites.loadAll();
         assertEquals(SiteStatus.EXHAUSTED, sites.findById(site.getId()).orElseThrow().getStatus());
     }

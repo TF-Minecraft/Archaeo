@@ -1,5 +1,8 @@
 package net.tfminecraft.archaeo.command;
 
+import net.tfminecraft.archaeo.Texts;
+import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.TextComponent;
 import net.tfminecraft.archaeo.ArcheologyPlugin;
 import net.tfminecraft.archaeo.config.ArtifactTemplate;
 import net.tfminecraft.archaeo.config.CatalogRegistry;
@@ -28,10 +31,6 @@ import net.tfminecraft.archaeo.site.SiteGenerator;
 import net.tfminecraft.archaeo.site.SitePurge;
 import net.tfminecraft.archaeo.site.SiteRepository;
 import net.tfminecraft.archaeo.tracker.TrackerService;
-import net.md_5.bungee.api.chat.ClickEvent;
-import net.md_5.bungee.api.chat.HoverEvent;
-import net.md_5.bungee.api.chat.TextComponent;
-import net.md_5.bungee.api.chat.hover.content.Text;
 import org.bukkit.Bukkit;
 import net.tfminecraft.archaeo.excavation.PrismFill;
 import org.bukkit.Chunk;
@@ -166,7 +165,7 @@ public class ArchaeoCommand implements CommandExecutor, TabCompleter {
     @Override
     public boolean onCommand(CommandSender sender, Command command, String label, String[] args) {
         if (!sender.hasPermission(catalogs.staffPermission())) {
-            sender.sendMessage("You do not have permission to use Archaeo staff commands.");
+            Texts.error(sender, "general.no-permission");
             return true;
         }
         if (args.length >= 1 && "reload".equalsIgnoreCase(args[0])) {
@@ -231,6 +230,7 @@ public class ArchaeoCommand implements CommandExecutor, TabCompleter {
      */
     private boolean handleReload(CommandSender sender) {
         try {
+            Texts.reload();
             sites.flushDirty();
             catalogs.load();
             plugin.bindItemMatcher(ItemMatcher.detect(plugin));
@@ -252,13 +252,13 @@ public class ArchaeoCommand implements CommandExecutor, TabCompleter {
             plugin.sketch().setSettings(catalogs.sketch());
             autoRuins.setSettings(catalogs.autoRuins());
             if(!sites.loadAll()){
-                sender.sendMessage("Config and catalogs reloaded; site reload refused while unsaved progress or the ownership inventory needs recovery.");
+                Texts.error(sender, "staff.reload-held");
                 return true;
             }
-            sender.sendMessage("Reloaded Archaeo config, catalogs, and sites from disk.");
-            sender.sendMessage(autoRuins.statusLine());
+            Texts.staff(sender, "staff.reloaded");
+            Texts.staff(sender, "staff.auto-status", "status", autoRuins.statusLine());
         } catch (RuntimeException exception) {
-            sender.sendMessage("Reload failed: " + exception.getMessage());
+            Texts.error(sender, "staff.reload-failed", "reason", exception.getMessage());
         }
         return true;
     }
@@ -272,9 +272,7 @@ public class ArchaeoCommand implements CommandExecutor, TabCompleter {
      */
     private boolean handleGive(CommandSender sender, String[] args) {
         if (args.length < 2) {
-            sender.sendMessage("Usage: /archaeo give <tracker|prospect|establish|tool|brush|paper|pencil|artifact> [player]");
-            sender.sendMessage("       /archaeo give tool <item> [player]");
-            sender.sendMessage("       /archaeo give artifact <artifact> <#serial> [player]");
+            Texts.usage(sender, "staff.usage-give");
             return true;
         }
         String kind = args[1].toLowerCase(Locale.ROOT);
@@ -291,48 +289,20 @@ public class ArchaeoCommand implements CommandExecutor, TabCompleter {
         if (target == null) {
             return true;
         }
-        return switch (kind) {
-            case "tracker" -> giveStack(
-                    sender,
-                    target,
-                    trackerItem.create(),
-                    "an archaeological tracker",
-                    "You received an archaeological tracker. Hold it to listen for hidden ruins.");
-            case "prospect" -> giveStack(
-                    sender,
-                    target,
-                    prospectItem.create(),
-                    "a prospecting kit",
-                    "You received a prospecting kit. Right-click ground in a suspected chunk.");
-            case "establish" -> giveStack(
-                    sender,
-                    target,
-                    establishItem.create(),
-                    "an establishment kit",
-                    "You received an establishment kit. Use it next to a ruin you have confirmed.");
-            case "brush" -> giveStack(
-                    sender,
-                    target,
-                    brushItem.create(),
-                    "a field brush",
-                    "You received a field brush. Right-click a fully exposed find to lift it.");
-            case "paper" -> giveStack(
-                    sender,
-                    target,
-                    plugin.sketchSupplies().createPaper(),
-                    "a field sheet",
-                    "You received a field sheet. Click it onto a field pencil to start a sketch.");
-            case "pencil" -> giveStack(
-                    sender,
-                    target,
-                    plugin.sketchSupplies().createPencil(),
-                    "a field pencil",
-                    "You received a field pencil. Click a paper onto it; the pencil wears like a tool.");
-            default -> {
-                sender.sendMessage("Unknown item. Use: tracker, prospect, establish, tool, brush, paper, pencil, or artifact.");
-                yield true;
-            }
+        ItemStack stack = switch (kind) {
+            case "tracker" -> trackerItem.create();
+            case "prospect" -> prospectItem.create();
+            case "establish" -> establishItem.create();
+            case "brush" -> brushItem.create();
+            case "paper" -> plugin.sketchSupplies().createPaper();
+            case "pencil" -> plugin.sketchSupplies().createPencil();
+            default -> null;
         };
+        if (stack == null) {
+            Texts.error(sender, "staff.give.unknown");
+            return true;
+        }
+        return giveStack(sender, target, stack, Texts.part("staff.give.item." + kind), "received." + kind);
     }
 
     /**
@@ -345,7 +315,7 @@ public class ArchaeoCommand implements CommandExecutor, TabCompleter {
     private boolean handleGiveArtifact(CommandSender sender, String[] args) {
         String usage = "/archaeo give artifact <artifact> <#serial> [player]";
         if (args.length < 4 || args.length > 5) {
-            sender.sendMessage("Usage: " + usage);
+            Texts.usage(sender, "staff.usage-one", "usage", usage);
             return true;
         }
         ArtifactTemplate template = catalogs.artifact(args[2]);
@@ -357,12 +327,12 @@ public class ArchaeoCommand implements CommandExecutor, TabCompleter {
                     .orElse(null);
         }
         if (template == null) {
-            sender.sendMessage("Unknown artifact. Try: " + String.join(", ", catalogs.artifacts().keySet()));
+            Texts.error(sender, "staff.give.unknown-artifact", "artifacts", String.join(", ", catalogs.artifacts().keySet()));
             return true;
         }
         Optional<Integer> serial = parseSerial(args[3]);
         if (serial.isEmpty()) {
-            sender.sendMessage("Choose a ruin by its serial, for example #12. Tab-complete lists the ruins.");
+            Texts.error(sender, "staff.give.pick-serial");
             return true;
         }
         Optional<Site> resolved = resolveQuery(sender, args[3]);
@@ -392,14 +362,14 @@ public class ArchaeoCommand implements CommandExecutor, TabCompleter {
             // The archive is saved before delivery so the item always has a live dossier.
             target.getInventory().addItem(stack).values().forEach(leftover ->
                     target.getWorld().dropItemNaturally(target.getLocation(), leftover));
-            sender.sendMessage("Gave " + template.displayName() + " (" + find.publicNumber(site)
-                    + ") from ruin " + site.displayLabel() + " to " + target.getName() + ".");
+            Texts.staff(sender, "staff.give.artifact", "find", template.displayName(),
+                    "number", find.publicNumber(site), "site", site.displayLabel(), "player", target.getName());
             if (target != sender) {
-                target.sendMessage("You received " + template.displayName() + " (" + find.publicNumber(site)
-                        + ") from ruin " + site.displayLabel() + ".");
+                Texts.success(target, "received.artifact", "find", template.displayName(),
+                        "number", find.publicNumber(site), "site", site.displayLabel());
             }
         } catch (IllegalStateException | IllegalArgumentException exception) {
-            sender.sendMessage("Could not give the artifact: " + exception.getMessage());
+            Texts.error(sender, "staff.give.failed", "reason", exception.getMessage());
         }
         return true;
     }
@@ -420,7 +390,7 @@ public class ArchaeoCommand implements CommandExecutor, TabCompleter {
             playerIndex = 3;
         } else if (args.length >= 3 && Bukkit.getPlayerExact(args[2]) == null
                 && !handPick.giveToolTokens().isEmpty()) {
-            sender.sendMessage("Unknown excavation tool. Tab-complete lists excavation.tools (empty hand is skipped).");
+            Texts.error(sender, "staff.give.unknown-tool");
             return true;
         } else {
             stack = handPick.sampleTool();
@@ -434,8 +404,8 @@ public class ArchaeoCommand implements CommandExecutor, TabCompleter {
                 sender,
                 target,
                 stack,
-                "an excavation tool (" + label + ")",
-                "You can excavate with any pickaxe or shovel listed under excavation.tools, or an empty hand.");
+                Texts.part("staff.give.item.tool", "material", label),
+                "received.tool");
     }
 
     /**
@@ -443,24 +413,24 @@ public class ArchaeoCommand implements CommandExecutor, TabCompleter {
      * @param target inventory to fill
      * @param stack item to add
      * @param givenLabel staff confirmation noun phrase
-     * @param receivedMessage line sent to {@code target} when they are not the issuer
+     * @param receivedKey message sent to {@code target} when they are not the issuer
      * @return {@code true} always
      */
     private static boolean giveStack(
             CommandSender sender,
             Player target,
             ItemStack stack,
-            String givenLabel,
-            String receivedMessage
+            Component givenLabel,
+            String receivedKey
     ) {
         if (stack.getType().isAir()) {
-            sender.sendMessage("Could not create that item. Check pack plugins and config.yml.");
+            Texts.error(sender, "staff.give.no-item");
             return true;
         }
         target.getInventory().addItem(stack);
-        sender.sendMessage("Gave " + givenLabel + " to " + target.getName() + ".");
+        Texts.staff(sender, "staff.give.done", "item", givenLabel, "player", target.getName());
         if (target != sender) {
-            target.sendMessage(receivedMessage);
+            Texts.success(target, receivedKey);
         }
         return true;
     }
@@ -481,7 +451,7 @@ public class ArchaeoCommand implements CommandExecutor, TabCompleter {
         if (args.length > playerIndex) {
             Player target = Bukkit.getPlayerExact(args[playerIndex]);
             if (target == null) {
-                sender.sendMessage("Player not online: " + args[playerIndex]);
+                Texts.error(sender, "staff.player-offline", "player", args[playerIndex]);
                 return null;
             }
             return target;
@@ -489,7 +459,7 @@ public class ArchaeoCommand implements CommandExecutor, TabCompleter {
         if (sender instanceof Player player) {
             return player;
         }
-        sender.sendMessage("Console must name a player: " + consoleUsage);
+        Texts.error(sender, "staff.console-needs-player", "usage", consoleUsage);
         return null;
     }
 
@@ -502,7 +472,7 @@ public class ArchaeoCommand implements CommandExecutor, TabCompleter {
      */
     private boolean handleWorkday(CommandSender sender, String[] args) {
         if (args.length < 2 || !"reset".equalsIgnoreCase(args[1])) {
-            sender.sendMessage("Usage: /archaeo workday reset [player|all]");
+            Texts.usage(sender, "staff.usage-one", "usage", "/archaeo workday reset [player|all]");
             return true;
         }
         return handleWorkdayReset(sender, args);
@@ -517,7 +487,7 @@ public class ArchaeoCommand implements CommandExecutor, TabCompleter {
      */
     private boolean handleWorkdayReset(CommandSender sender, String[] args) {
         if (catalogs.pick().unlimitedWorkday()) {
-            sender.sendMessage("Work-day actions are unlimited (excavation.workday-actions: 0). Nothing to reset.");
+            Texts.staff(sender, "staff.work-day.unlimited");
             return true;
         }
         if (args.length >= 3 && "all".equalsIgnoreCase(args[2])) {
@@ -532,10 +502,10 @@ public class ArchaeoCommand implements CommandExecutor, TabCompleter {
                 }
                 int left = handPick.refillJornada(site, world);
                 count++;
-                sender.sendMessage("Reset pick jornada on #" + site.getSerial() + " to " + left + ".");
+                Texts.staff(sender, "staff.work-day.reset", "site", "#" + site.getSerial(), "left", left);
             }
             if (count == 0) {
-                sender.sendMessage("No established excavations to reset.");
+                Texts.error(sender, "staff.work-day.none");
             }
             return true;
         }
@@ -543,26 +513,24 @@ public class ArchaeoCommand implements CommandExecutor, TabCompleter {
         if (args.length >= 3) {
             target = Bukkit.getPlayerExact(args[2]);
             if (target == null) {
-                sender.sendMessage("Player not online: " + args[2]);
+                Texts.error(sender, "staff.player-offline", "player", args[2]);
                 return true;
             }
         } else if (sender instanceof Player player) {
             target = player;
         } else {
-            sender.sendMessage("Console must name a player or use: /archaeo workday reset all");
+            Texts.error(sender, "staff.work-day.console");
             return true;
         }
         Site site = establishedSiteNear(target).orElse(null);
         if (site == null) {
-            sender.sendMessage(target.getName() + " is not in an established excavation (ruin chunk, prism, or camp).");
+            Texts.error(sender, "staff.work-day.not-there", "player", target.getName());
             return true;
         }
         int left = handPick.refillJornada(site, target.getWorld());
-        sender.sendMessage("Reset pick jornada on #" + site.getSerial()
-                + (site.getName() == null || site.getName().isBlank() ? "" : " (" + site.getName() + ")")
-                + " to " + left + ".");
+        Texts.staff(sender, "staff.work-day.reset", "site", site.displayLabel(), "left", left);
         if (target != sender) {
-            target.sendMessage("Staff reset today's Hand Pick actions on this excavation (" + left + " left).");
+            Texts.info(target, "received.work-day", "left", left);
         }
         return true;
     }
@@ -601,20 +569,20 @@ public class ArchaeoCommand implements CommandExecutor, TabCompleter {
             return new FindArchiveCommand(sites, catalogs, recoveredItem, sitePurge).execute(sender, args);
         }
         if (!(sender instanceof Player player)) {
-            sender.sendMessage("Find spawn must be used in-world at the test block.");
+            Texts.error(sender, "staff.spawn.players-only");
             return true;
         }
         ArtifactTemplate template = catalogs.artifact("vessel");
         if (args.length >= 3) {
             template = catalogs.artifact(args[2].toLowerCase(Locale.ROOT));
             if (template == null) {
-                sender.sendMessage("Unknown artifact. Try: " + String.join(", ", catalogs.artifacts().keySet()));
+                Texts.error(sender, "staff.give.unknown-artifact", "artifacts", String.join(", ", catalogs.artifacts().keySet()));
                 return true;
             }
         } else if (template == null) {
             template = catalogs.artifacts().values().stream().findFirst().orElse(null);
             if (template == null) {
-                sender.sendMessage("No artifact templates are loaded.");
+                Texts.error(sender, "staff.spawn.no-artifacts");
                 return true;
             }
         }
@@ -623,13 +591,13 @@ public class ArchaeoCommand implements CommandExecutor, TabCompleter {
             try {
                 size = Integer.parseInt(args[3]);
             } catch (NumberFormatException exception) {
-                sender.sendMessage("Size must be a whole number.");
+                Texts.error(sender, "staff.spawn.size");
                 return true;
             }
         }
         Block origin = staffFindOrigin(player);
         if (origin == null) {
-            sender.sendMessage("Stand on a solid excavation block.");
+            Texts.error(sender, "staff.spawn.ground");
             return true;
         }
         try {
@@ -640,13 +608,10 @@ public class ArchaeoCommand implements CommandExecutor, TabCompleter {
                     origin.getChunk().getZ()).orElseThrow();
             handPick.refillJornada(site, player.getWorld());
             findDust.syncTimer();
-            sender.sendMessage("Spawned " + template.displayName()
-                    + " (" + find.getCells().size() + " cells) on "
-                    + origin.getX() + "," + origin.getY() + "," + origin.getZ()
-                    + " · site #" + site.getSerial() + " established.");
-            sender.sendMessage("Lift neighbouring fill until the shape leaks on every remaining cube, then brush it.");
+            Texts.staff(sender, "staff.spawn.done", "find", template.displayName(), "cells", find.getCells().size(),
+                    "x", origin.getX(), "y", origin.getY(), "z", origin.getZ(), "serial", site.getSerial());
         } catch (IllegalStateException | IllegalArgumentException exception) {
-            sender.sendMessage(exception.getMessage());
+            Texts.error(sender, "staff.refused", "reason", exception.getMessage());
         }
         return true;
     }
@@ -678,16 +643,16 @@ public class ArchaeoCommand implements CommandExecutor, TabCompleter {
      */
     private boolean handleCreate(CommandSender sender, String[] args) {
         if (!(sender instanceof Player player)) {
-            sender.sendMessage("Ruin create must be used in the site chunk.");
+            Texts.error(sender, "staff.ruin.create-in-chunk");
             return true;
         }
         if (args.length < 3) {
-            sender.sendMessage("Usage: /archaeo ruin create <low|medium|high|exceptional> [name]");
+            Texts.usage(sender, "staff.usage-one", "usage", "/archaeo ruin create <low|medium|high|exceptional> [name]");
             return true;
         }
         InterestLevel interest = InterestLevel.fromInput(args[2]);
         if (interest == null) {
-            sender.sendMessage("Unknown interest. Use: low, medium, high, or exceptional.");
+            Texts.error(sender, "staff.ruin.unknown-interest");
             return true;
         }
         String name = args.length > 3
@@ -695,17 +660,14 @@ public class ArchaeoCommand implements CommandExecutor, TabCompleter {
                 : null;
         try {
             Site site = generator.createManagedRuin(player.getLocation().getChunk(), interest, name, player.getUniqueId());
-            sender.sendMessage("Site created: " + site.displayLabel());
-            sender.sendMessage("Chunk " + site.getChunkX() + "," + site.getChunkZ()
-                    + " · finds " + site.getFinds().size()
-                    + " · hints " + site.getHintIds().size());
-            sender.sendMessage("Terrain was not changed; remains are stored as hidden data.");
+            Texts.staff(sender, "staff.ruin.created", "site", site.displayLabel(),
+                    "x", site.getChunkX(), "z", site.getChunkZ(),
+                    "finds", site.getFinds().size(), "hints", site.getHintIds().size());
             if (site.getFinds().isEmpty()) {
-                sender.sendMessage("No find fitted: this chunk has no buried ground in its strata."
-                        + " Try a chunk with more soil over the layers.");
+                Texts.warning(sender, "staff.ruin.no-finds-try");
             }
         } catch (IllegalStateException | IllegalArgumentException exception) {
-            sender.sendMessage(exception.getMessage());
+            Texts.error(sender, "staff.refused", "reason", exception.getMessage());
         }
         return true;
     }
@@ -755,18 +717,15 @@ public class ArchaeoCommand implements CommandExecutor, TabCompleter {
                 }
             }
             if (!known) {
-                sender.sendMessage("Unknown world: " + worldName + ".");
+                Texts.error(sender, "staff.ruin.unknown-world", "world", worldName);
                 return true;
             }
         }
         SiteCensus census = sites.census(worldName);
-        String scope = worldName == null ? "all worlds" : worldName;
-        sender.sendMessage("Ruins: " + census.total() + " (" + scope + ")");
-        sender.sendMessage("  Hidden: " + census.hidden());
-        sender.sendMessage("  Excavations: " + census.excavations());
-        sender.sendMessage("    Active: " + census.established());
-        sender.sendMessage("    Exhausted: " + census.exhausted());
-        sender.sendMessage("    Closed: " + census.closed());
+        String scope = worldName == null ? Texts.word("staff.ruin.all-worlds") : worldName;
+        Texts.list(sender, "staff.ruin.stats", "total", census.total(), "scope", scope,
+                "hidden", census.hidden(), "excavations", census.excavations(),
+                "active", census.established(), "exhausted", census.exhausted(), "closed", census.closed());
         return true;
     }
 
@@ -780,12 +739,12 @@ public class ArchaeoCommand implements CommandExecutor, TabCompleter {
      */
     private boolean handleSetInterest(CommandSender sender, String[] args) {
         if (args.length < 3) {
-            sender.sendMessage("Usage: /archaeo ruin set-interest <low|medium|high|exceptional> [name|#serial]");
+            Texts.usage(sender, "staff.usage-one", "usage", "/archaeo ruin set-interest <low|medium|high|exceptional> [name|#serial]");
             return true;
         }
         InterestLevel interest = InterestLevel.fromInput(args[2]);
         if (interest == null) {
-            sender.sendMessage("Unknown interest. Use: low, medium, high, or exceptional.");
+            Texts.error(sender, "staff.ruin.unknown-interest");
             return true;
         }
         Optional<Site> resolved;
@@ -804,15 +763,13 @@ public class ArchaeoCommand implements CommandExecutor, TabCompleter {
         Site site = resolved.get();
         try {
             generator.regenerateInterest(site, interest);
-            sender.sendMessage("Rebuilt " + site.displayLabel()
-                    + " at " + interest.yamlKey()
-                    + " · finds " + site.getFinds().size()
-                    + " · hints " + site.getHintIds().size() + ".");
+            Texts.staff(sender, "staff.ruin.rebuilt", "site", site.displayLabel(), "interest", interest.yamlKey(),
+                    "finds", site.getFinds().size(), "hints", site.getHintIds().size());
             if (site.getFinds().isEmpty()) {
-                sender.sendMessage("No find fitted: this chunk has no buried ground in its strata.");
+                Texts.warning(sender, "staff.ruin.no-finds");
             }
         } catch (IllegalStateException | IllegalArgumentException exception) {
-            sender.sendMessage(exception.getMessage());
+            Texts.error(sender, "staff.refused", "reason", exception.getMessage());
         }
         return true;
     }
@@ -851,13 +808,12 @@ public class ArchaeoCommand implements CommandExecutor, TabCompleter {
         }
         Site site = resolved.get();
         if (!site.isCampLocked()) {
-            sender.sendMessage(site.displayLabel() + " has no standing camp to close.");
+            Texts.error(sender, "staff.ruin.no-camp-to-close", "site", site.displayLabel());
             return true;
         }
         if (site.isUnfinishedCut() && !confirm) {
-            sender.sendMessage(site.displayLabel() + " is " + site.completionPercent()
-                    + "% complete. Add confirm to close it: /archaeo ruin close "
-                    + "#" + site.getSerial() + " confirm");
+            Texts.warning(sender, "staff.ruin.close-confirm", "site", site.displayLabel(),
+                    "percent", site.completionPercent(), "serial", site.getSerial());
             return true;
         }
         campClosure.close(sender, site);
@@ -898,14 +854,12 @@ public class ArchaeoCommand implements CommandExecutor, TabCompleter {
         }
         Site site = resolved.get();
         if (!confirm) {
-            sender.sendMessage("This erases " + site.displayLabel()
-                    + " — dossier, camp, archive items, and auto-spawn memory. Add confirm: /archaeo ruin delete "
-                    + "#" + site.getSerial() + " confirm");
+            Texts.warning(sender, "staff.ruin.delete-confirm", "site", site.displayLabel(), "serial", site.getSerial());
             return true;
         }
         String label = site.displayLabel();
-        try{sitePurge.erase(site);}catch(IllegalStateException refused){sender.sendMessage("Site deletion refused: "+refused.getMessage());return true;}
-        sender.sendMessage("Deleted " + label + " as if it had never existed.");
+        try{sitePurge.erase(site);}catch(IllegalStateException refused){Texts.error(sender,"staff.ruin.delete-refused","reason",refused.getMessage());return true;}
+        Texts.staff(sender, "staff.ruin.deleted", "site", label);
         return true;
     }
 
@@ -917,7 +871,7 @@ public class ArchaeoCommand implements CommandExecutor, TabCompleter {
      */
     private Optional<Site> siteHere(CommandSender sender) {
         if (!(sender instanceof Player player)) {
-            sender.sendMessage("Console must pass a site name or serial.");
+            Texts.error(sender, "staff.ruin.console-needs-site");
             return Optional.empty();
         }
         String world = player.getWorld().getName();
@@ -926,7 +880,7 @@ public class ArchaeoCommand implements CommandExecutor, TabCompleter {
         Optional<Site> resolved = sites.findByChunk(world, chunkX, chunkZ)
                 .or(() -> sites.findByEstablishmentChunk(world, chunkX, chunkZ));
         if (resolved.isEmpty()) {
-            sender.sendMessage("No site in this chunk (" + chunkX + "," + chunkZ + ").");
+            Texts.error(sender, "staff.ruin.none-here", "x", chunkX, "z", chunkZ);
         }
         return resolved;
     }
@@ -940,11 +894,11 @@ public class ArchaeoCommand implements CommandExecutor, TabCompleter {
      */
     private boolean handleRuinTp(CommandSender sender, String[] args) {
         if (!(sender instanceof Player player)) {
-            sender.sendMessage("Ruin tp must be used in-game.");
+            Texts.error(sender, "staff.ruin.tp-in-game");
             return true;
         }
         if (args.length < 3) {
-            sender.sendMessage("Usage: /archaeo ruin tp <name|#serial>");
+            Texts.usage(sender, "staff.usage-one", "usage", "/archaeo ruin tp <name|#serial>");
             return true;
         }
         String query = Arrays.stream(args).skip(2).collect(Collectors.joining(" "));
@@ -955,7 +909,7 @@ public class ArchaeoCommand implements CommandExecutor, TabCompleter {
         Site site = resolved.get();
         World world = Bukkit.getWorld(site.getWorldName());
         if (world == null) {
-            sender.sendMessage("World \"" + site.getWorldName() + "\" is not loaded.");
+            Texts.error(sender, "staff.ruin.world-not-loaded", "world", site.getWorldName());
             return true;
         }
         int blockX = (site.getChunkX() << 4) + 8;
@@ -963,9 +917,8 @@ public class ArchaeoCommand implements CommandExecutor, TabCompleter {
         world.getChunkAt(site.getChunkX(), site.getChunkZ()).load();
         int y = site.getSurfaceY() + 1;
         player.teleport(new Location(world, blockX + 0.5, y, blockZ + 0.5));
-        sender.sendMessage("Teleported to " + site.displayLabel()
-                + " · chunk " + site.getChunkX() + "," + site.getChunkZ()
-                + " (" + site.getWorldName() + ").");
+        Texts.staff(sender, "staff.ruin.teleported", "site", site.displayLabel(),
+                "x", site.getChunkX(), "z", site.getChunkZ(), "world", site.getWorldName());
         return true;
     }
 
@@ -978,21 +931,21 @@ public class ArchaeoCommand implements CommandExecutor, TabCompleter {
      */
     private boolean handleRuinAuto(CommandSender sender, String[] args) {
         if (args.length < 3) {
-            sender.sendMessage("Usage: /archaeo ruin auto status|reset");
+            Texts.usage(sender, "staff.usage-one", "usage", "/archaeo ruin auto status|reset");
             return true;
         }
         String action = args[2].toLowerCase(Locale.ROOT);
         if ("status".equals(action)) {
-            sender.sendMessage(autoRuins.statusLine());
+            Texts.staff(sender, "staff.auto-status", "status", autoRuins.statusLine());
             return true;
         }
         if ("reset".equals(action)) {
             autoRuins.clearEvaluated("staff /archaeo ruin auto reset");
-            sender.sendMessage("Cleared auto-ruin evaluation ledger. Re-enter chunks (or fly again) to re-roll.");
-            sender.sendMessage(autoRuins.statusLine());
+            Texts.staff(sender, "staff.auto-reset");
+            Texts.staff(sender, "staff.auto-status", "status", autoRuins.statusLine());
             return true;
         }
-        sender.sendMessage("Usage: /archaeo ruin auto status|reset");
+        Texts.usage(sender, "staff.usage-one", "usage", "/archaeo ruin auto status|reset");
         return true;
     }
 
@@ -1009,41 +962,41 @@ public class ArchaeoCommand implements CommandExecutor, TabCompleter {
         Optional<Integer> serial = Optional.empty();
         if (args.length == 2) {
             if (!(sender instanceof Player player)) {
-                sender.sendMessage("Console must name a player: /archaeo ruin camps <player> [#serial]");
+                Texts.error(sender, "staff.camps.console");
                 return true;
             }
             director = net.tfminecraft.archaeo.ownership.CharacterActors.session(player).map(s -> s.ref()).orElse(null);
-            if (director == null) { sender.sendMessage("A current character is required."); return true; }
+            if (director == null) { Texts.error(sender, "staff.camps.need-character"); return true; }
         } else if (args.length == 3) {
             Optional<Integer> onlySerial = parseSerial(args[2]);
             if (onlySerial.isPresent()) {
                 if (!(sender instanceof Player)) {
-                    sender.sendMessage("Console must name a player before a serial: /archaeo ruin camps <player> #serial");
+                    Texts.error(sender, "staff.camps.console-serial");
                     return true;
                 }
                 return teleportToCamp((Player) sender, onlySerial.get(), null);
             }
             director = net.tfminecraft.archaeo.ownership.CharacterActors.invited(args[2]).orElse(null);
             if (director == null) {
-                sender.sendMessage("Unknown player: " + args[2]);
+                Texts.error(sender, "staff.unknown-player", "player", args[2]);
                 return true;
             }
         } else {
             director = net.tfminecraft.archaeo.ownership.CharacterActors.invited(args[2]).orElse(null);
             if (director == null) {
-                sender.sendMessage("Unknown player: " + args[2]);
+                Texts.error(sender, "staff.unknown-player", "player", args[2]);
                 return true;
             }
             serial = parseSerial(Arrays.stream(args).skip(3).collect(Collectors.joining(" ")));
             if (serial.isEmpty()) {
-                sender.sendMessage("Usage: /archaeo ruin camps [player] [#serial]");
+                Texts.usage(sender, "staff.usage-one", "usage", "/archaeo ruin camps [player] [#serial]");
                 return true;
             }
         }
         UUID directorId = director.characterId();
         if (serial.isPresent()) {
             if (!(sender instanceof Player player)) {
-                sender.sendMessage("Only a player can teleport to a camp.");
+                Texts.error(sender, "staff.camps.players-only");
                 return true;
             }
             return teleportToCamp(player, serial.get(), directorId);
@@ -1051,7 +1004,7 @@ public class ArchaeoCommand implements CommandExecutor, TabCompleter {
         List<Site> camps = sites.findDirectedCamps(directorId);
         String who = CampNames.of(sender instanceof Player player ? player : null, directorId);
         if (camps.isEmpty()) {
-            sender.sendMessage(who + " does not direct any open camp.");
+            Texts.error(sender, "staff.camps.none", "player", who);
             return true;
         }
         if (camps.size() == 1 && sender instanceof Player player) {
@@ -1059,14 +1012,12 @@ public class ArchaeoCommand implements CommandExecutor, TabCompleter {
             sendCampLine(sender, only, null);
             return teleportPlayerToCamp(player, only);
         }
-        sender.sendMessage(who + " directs " + camps.size() + " camp" + (camps.size() == 1 ? "" : "s") + ":");
+        Texts.list(sender, "staff.camps.list", "player", who, "count", camps.size());
         for (Site camp : camps) {
             sendCampLine(sender, camp, sender instanceof Player player ? player : null);
         }
         if (camps.size() > 1 && sender instanceof Player) {
-            sender.sendMessage("Click [tp] or run /archaeo ruin camps "
-                    + (args.length >= 3 ? args[2] + " " : "")
-                    + "#serial");
+            Texts.list(sender, "staff.camps.hint", "player", args.length >= 3 ? args[2] + " " : "");
         }
         return true;
     }
@@ -1082,16 +1033,16 @@ public class ArchaeoCommand implements CommandExecutor, TabCompleter {
     private boolean teleportToCamp(Player traveler, int serial, UUID expectedDirector) {
         Optional<Site> resolved = sites.findBySerial(serial);
         if (resolved.isEmpty()) {
-            traveler.sendMessage("No site with serial #" + serial + ".");
+            Texts.error(traveler, "staff.ruin.no-serial", "serial", serial);
             return true;
         }
         Site site = resolved.get();
         if (!site.isCampLocked() || site.getCampX() == null) {
-            traveler.sendMessage(site.displayLabel() + " has no standing camp to teleport to.");
+            Texts.error(traveler, "staff.camps.no-standing", "site", site.displayLabel());
             return true;
         }
         if (expectedDirector != null && !site.isDirector(expectedDirector)) {
-            traveler.sendMessage(site.displayLabel() + " is not directed by that player.");
+            Texts.error(traveler, "staff.camps.other-director", "site", site.displayLabel());
             return true;
         }
         return teleportPlayerToCamp(traveler, site);
@@ -1107,12 +1058,12 @@ public class ArchaeoCommand implements CommandExecutor, TabCompleter {
     private boolean teleportPlayerToCamp(Player traveler, Site site) {
         World world = Bukkit.getWorld(site.getWorldName());
         if (world == null) {
-            traveler.sendMessage("World not loaded: " + site.getWorldName());
+            Texts.error(traveler, "staff.ruin.world-not-loaded", "world", site.getWorldName());
             return true;
         }
         // The table's three coordinates are written together (Site#establish, dossier load).
         if (site.getCampX() == null) {
-            traveler.sendMessage(site.displayLabel() + " has no camp coordinates.");
+            Texts.error(traveler, "staff.camps.no-coordinates", "site", site.displayLabel());
             return true;
         }
         Location destination = new Location(
@@ -1121,9 +1072,8 @@ public class ArchaeoCommand implements CommandExecutor, TabCompleter {
                 site.getCampY() + 1.0,
                 site.getCampZ() + 0.5);
         traveler.teleport(destination);
-        traveler.sendMessage("Teleported to " + site.displayLabel()
-                + " · camp " + site.getCampX() + "," + site.getCampY() + "," + site.getCampZ()
-                + " (" + site.getWorldName() + ").");
+        Texts.staff(traveler, "staff.camps.teleported", "site", site.displayLabel(),
+                "x", site.getCampX(), "y", site.getCampY(), "z", site.getCampZ(), "world", site.getWorldName());
         return true;
     }
 
@@ -1136,26 +1086,12 @@ public class ArchaeoCommand implements CommandExecutor, TabCompleter {
      */
     private void sendCampLine(CommandSender sender, Site site, Player clickable) {
         String coords = site.getCampX() == null
-                ? "unknown"
+                ? Texts.word("staff.camps.no-camp")
                 : site.getCampX() + "," + site.getCampY() + "," + site.getCampZ();
-        String body = site.displayLabel()
-                + " · " + site.getStatus().name().toLowerCase(Locale.ROOT)
-                + " · " + site.getWorldName()
-                + " · camp " + coords;
-        if (clickable == null) {
-            sender.sendMessage("  " + body);
-            return;
-        }
-        TextComponent prefix = new TextComponent("  " + body + " ");
-        TextComponent tp = new TextComponent("[tp]");
-        tp.setColor(net.md_5.bungee.api.ChatColor.AQUA);
-        tp.setClickEvent(new ClickEvent(
-                ClickEvent.Action.RUN_COMMAND,
-                "/archaeo ruin camps #" + site.getSerial()));
-        tp.setHoverEvent(new HoverEvent(
-                HoverEvent.Action.SHOW_TEXT,
-                new Text("Teleport to this camp")));
-        clickable.spigot().sendMessage(prefix, tp);
+        Texts.list(clickable == null ? sender : clickable,
+                clickable == null ? "staff.camps.row" : "staff.camps.row-tp",
+                "site", site.displayLabel(), "status", site.getStatus().name().toLowerCase(Locale.ROOT),
+                "world", site.getWorldName(), "camp", coords, "serial", site.getSerial());
     }
 
     /**
@@ -1170,20 +1106,20 @@ public class ArchaeoCommand implements CommandExecutor, TabCompleter {
         if (serial.isPresent()) {
             Optional<Site> bySerial = sites.findBySerial(serial.get());
             if (bySerial.isEmpty()) {
-                sender.sendMessage("No site with serial #" + serial.get() + ".");
+                Texts.error(sender, "staff.ruin.no-serial", "serial", serial.get());
             }
             return bySerial;
         }
         List<Site> matches = sites.findByName(query);
         if (matches.isEmpty()) {
-            sender.sendMessage("No site named \"" + query + "\". Try /archaeo ruin info #<serial>.");
+            Texts.error(sender, "staff.ruin.no-name", "name", query);
             return Optional.empty();
         }
         if (matches.size() > 1) {
-            sender.sendMessage("Several sites share that name. Use a serial:");
+            Texts.list(sender, "staff.ruin.same-name");
             for (Site site : matches) {
-                sender.sendMessage("  " + site.displayLabel()
-                        + " · chunk " + site.getChunkX() + "," + site.getChunkZ());
+                Texts.list(sender, "staff.ruin.same-name-row", "site", site.displayLabel(),
+                        "x", site.getChunkX(), "z", site.getChunkZ());
             }
             return Optional.empty();
         }
@@ -1216,48 +1152,47 @@ public class ArchaeoCommand implements CommandExecutor, TabCompleter {
      * @param site loaded site
      */
     private void sendSiteInfo(CommandSender sender, Site site) {
-        sender.sendMessage("Site " + site.displayLabel());
-        sender.sendMessage("Id: " + site.getId());
-        sender.sendMessage("Type: " + site.getType().name()
-                + " · status: " + site.getStatus().name()
-                + " · interest: " + (site.getInterest() == null ? "none" : site.getInterest().yamlKey()));
-        sender.sendMessage("World: " + site.getWorldName()
-                + " · chunk " + site.getChunkX() + "," + site.getChunkZ()
-                + " · datum Y " + site.getSurfaceY()
-                + " · tracker range " + catalogs.tracker().defaultMaxRange());
-        sender.sendMessage("Created by: " + (site.getCreatedBy() == null ? "unknown" : site.getCreatedBy())
-                + " · at " + (site.getCreatedAt() == null ? "unknown" : site.getCreatedAt()));
-        sender.sendMessage("Director: " + (site.getDirector() == null ? "none" : site.getDirector())
-                + " · visibility: " + site.getVisibility()
-                + " · recovered: " + site.getRecoveredCount());
+        Texts.list(sender, "staff.site.head", "site", site.displayLabel(), "id", site.getId(),
+                "type", site.getType().name(), "status", site.getStatus().name(),
+                "interest", site.getInterest() == null ? "none" : site.getInterest().yamlKey(),
+                "world", site.getWorldName(), "x", site.getChunkX(), "z", site.getChunkZ(), "y", site.getSurfaceY(),
+                "range", catalogs.tracker().defaultMaxRange(),
+                "creator", site.getCreatedBy() == null ? "unknown" : site.getCreatedBy(),
+                "created", site.getCreatedAt() == null ? "unknown" : site.getCreatedAt(),
+                "director", site.getDirector() == null ? "none" : site.getDirector(),
+                "visibility", site.getVisibility(), "recovered", site.getRecoveredCount());
         if (site.hasEstablishment()) {
-            sender.sendMessage("Camp chunk " + site.getEstablishmentChunkX() + "," + site.getEstablishmentChunkZ()
-                    + " · table " + site.getCampX() + "," + site.getCampY() + "," + site.getCampZ());
+            Texts.list(sender, "staff.site.camp", "x", site.getEstablishmentChunkX(), "z", site.getEstablishmentChunkZ(),
+                    "camp", site.getCampX() + "," + site.getCampY() + "," + site.getCampZ());
         }
-        sender.sendMessage("Strata:");
+        Texts.list(sender, "staff.site.strata");
         for (StratumBand band : site.getStrata().values()) {
             if (!band.isPresent()) {
-                sender.sendMessage("  " + band.getId() + " · absent");
+                Texts.list(sender, "staff.site.band-absent", "stratum", band.getId());
                 continue;
             }
-            sender.sendMessage("  " + band.getId()
-                    + " · Y " + band.getMinY() + "–" + band.getMaxY()
-                    + (band.isDisturbed() ? " · disturbed" : ""));
+            Texts.list(sender, band.isDisturbed() ? "staff.site.band-disturbed" : "staff.site.band",
+                    "stratum", band.getId(), "min", band.getMinY(), "max", band.getMaxY());
         }
-        sender.sendMessage("Hints: " + (site.getHintIds().isEmpty() ? "(none)" : String.join(", ", site.getHintIds())));
-        sender.sendMessage("Prospect confirmed: " + site.getProspectConfirmed().size()
-                + " · samplers: " + site.allProspectSamples().size());
-        sender.sendMessage("Finds: " + site.getFinds().size());
+        Texts.list(sender, "staff.site.finds",
+                "hints", site.getHintIds().isEmpty() ? "(none)" : String.join(", ", site.getHintIds()),
+                "confirmed", site.getProspectConfirmed().size(), "samplers", site.allProspectSamples().size(),
+                "finds", site.getFinds().size());
         for (BuriedFind find : site.getFinds()) {
-            sender.sendMessage("  " + find.getArtifactId()
-                    + " · stratum " + find.getStratumId()
-                    + " · " + find.getState().name()
-                    + " · " + find.getCells().size() + " cells"
-                    + " · " + find.getConservation() + "% of " + find.getBuriedConservation() + "% buried"
-                    + (find.getCleanedCells().isEmpty() ? "" : " · cleaned " + find.getCleanedCells().size())
-                    + (find.isDisturbedBeforeDig()
-                            ? " · disturbed before the dig (" + find.getPriorCells().size() + " cells)" : "")
-                    + (find.isFieldDamaged() ? " · hurt while digging" : ""));
+            TextComponent.Builder notes = Component.text();
+            if (!find.getCleanedCells().isEmpty()) {
+                notes.append(Texts.part("staff.site.note-cleaned", "count", find.getCleanedCells().size()));
+            }
+            if (find.isDisturbedBeforeDig()) {
+                notes.append(Texts.part("staff.site.note-disturbed", "count", find.getPriorCells().size()));
+            }
+            if (find.isFieldDamaged()) {
+                notes.append(Texts.part("staff.site.note-hurt"));
+            }
+            Texts.list(sender, "staff.site.find", "artifact", find.getArtifactId(), "stratum", find.getStratumId(),
+                    "state", find.getState().name(), "cells", find.getCells().size(),
+                    "conservation", find.getConservation(), "buried", find.getBuriedConservation(),
+                    "notes", notes.build());
         }
     }
 
@@ -1265,27 +1200,7 @@ public class ArchaeoCommand implements CommandExecutor, TabCompleter {
      * @param sender who receives usage
      */
     private void sendUsage(CommandSender sender) {
-        sender.sendMessage("Usage: /archaeo ruin create <low|medium|high|exceptional> [name]");
-        sender.sendMessage("       /archaeo ruin info [name|#serial]");
-        sender.sendMessage("       /archaeo ruin list [player|all] [page]");
-        sender.sendMessage("       /archaeo ruin stats [world]");
-        sender.sendMessage("       /archaeo ruin set-interest <low|medium|high|exceptional> [name|#serial]");
-        sender.sendMessage("       /archaeo ruin close [name|#serial] [confirm]");
-        sender.sendMessage("       /archaeo ruin delete [name|#serial] confirm");
-        sender.sendMessage("       /archaeo ruin tp <name|#serial>");
-        sender.sendMessage("       /archaeo ruin camps [player] [#serial]");
-        sender.sendMessage("       /archaeo ruin auto status|reset");
-        sender.sendMessage("       /archaeo give tracker|prospect|establish|tool|brush|paper|pencil [player]");
-        sender.sendMessage("       /archaeo give tool <item> [player]");
-        sender.sendMessage("       /archaeo give artifact <artifact> <#serial> [player]");
-        sender.sendMessage("       /archaeo workday reset [player|all]");
-        sender.sendMessage("       /archaeo find spawn [artifact] [size]");
-        sender.sendMessage("       /archaeo find list <#serial> [page]");
-        sender.sendMessage("       /archaeo find info [<#serial> <number|uuid>]");
-        sender.sendMessage("       /archaeo find delete <#serial> <number|uuid> confirm");
-        sender.sendMessage("       /archaeo find restore <#serial> <number|uuid> <player> confirm");
-        sender.sendMessage("       /archaeo sketch");
-        sender.sendMessage("       /archaeo reload");
+        Texts.usage(sender, "staff.usage");
     }
 
     /**
@@ -1296,7 +1211,7 @@ public class ArchaeoCommand implements CommandExecutor, TabCompleter {
      */
     private boolean handleSketch(CommandSender sender) {
         if (!(sender instanceof Player player)) {
-            sender.sendMessage("Only a player can open the sketch prototype.");
+            Texts.error(sender, "staff.sketch-players-only");
             return true;
         }
         plugin.sketch().begin(player);

@@ -1,5 +1,6 @@
 package net.tfminecraft.archaeo.museum;
 
+import net.tfminecraft.archaeo.Said;
 import org.bukkit.block.BlockFace;
 import org.bukkit.util.Vector;
 import org.junit.*;
@@ -27,6 +28,7 @@ import org.mockbukkit.mockbukkit.entity.PlayerMock;
 import static org.junit.Assert.assertEquals;
 
 public class MuseumListenerTest {
+    @org.junit.Rule public final Said said = new Said();
     private ServerMock server;
     private PlayerMock viewer;
     private JavaPlugin plugin;
@@ -103,7 +105,7 @@ public class MuseumListenerTest {
         }
         when(frame.getItem()).thenReturn(piece); when(catalogs.museum()).thenReturn(new MuseumSettings(List.of()));
         PlayerInteractEntityEvent disabled = entityEvent(frame, EquipmentSlot.HAND); listener.onEntity(disabled); assertFalse(disabled.isCancelled());
-        assertNull(viewer.nextMessage()); assertNoPlaque();
+        assertNull(Said.next(viewer)); assertNoPlaque();
     }
 
     @Test public void sneakingPoseAlsoOpensGlowFramePlaques() {
@@ -154,11 +156,11 @@ public class MuseumListenerTest {
         viewer.setSneaking(true); ItemFrame frame = mock(ItemFrame.class); when(frame.getType()).thenReturn(EntityType.ITEM_FRAME); when(frame.getItem()).thenReturn(piece);
         when(sites.findById(site.getId())).thenReturn(Optional.empty());
         PlayerInteractEntityEvent missing = entityEvent(frame, EquipmentSlot.HAND); listener.onEntity(missing); assertTrue(missing.isCancelled());
-        assertEquals("That excavation record is missing.", viewer.nextMessage());
+        assertEquals("That excavation record is missing.", Said.next(viewer));
         when(sites.findById(site.getId())).thenReturn(Optional.of(site)); site.setStatus(SiteStatus.HIDDEN);
-        listener.onEntity(entityEvent(frame, EquipmentSlot.HAND)); assertEquals("That excavation record is missing.", viewer.nextMessage());
+        listener.onEntity(entityEvent(frame, EquipmentSlot.HAND)); assertEquals("That excavation record is missing.", Said.next(viewer));
         site.setStatus(SiteStatus.ESTABLISHED); site.getFinds().clear();
-        listener.onEntity(entityEvent(frame, EquipmentSlot.HAND)); assertEquals("That excavation record is missing.", viewer.nextMessage());
+        listener.onEntity(entityEvent(frame, EquipmentSlot.HAND)); assertEquals("That excavation record is missing.", Said.next(viewer));
         verify(frame, never()).setItem(any());
     }
 
@@ -197,7 +199,7 @@ public class MuseumListenerTest {
         PlayerArmorStandManipulateEvent unlisted = standEvent(stand, EquipmentSlot.HAND); listener.onStand(unlisted); assertFalse(unlisted.isCancelled());
         viewer.setSneaking(false); when(catalogs.museum()).thenReturn(MuseumSettings.defaults());
         PlayerArmorStandManipulateEvent swap = standEvent(stand, EquipmentSlot.HAND); listener.onStand(swap); assertFalse(swap.isCancelled());
-        assertNull(viewer.nextMessage()); assertNull(viewer.getOpenInventory().getTopInventory().getHolder());
+        assertNull(Said.next(viewer)); assertNull(viewer.getOpenInventory().getTopInventory().getHolder());
     }
 
     @Test public void sneakUseOnOtherEntitiesStaysVanillaEvenWhenTheyCarryAnExhibit() {
@@ -207,7 +209,7 @@ public class MuseumListenerTest {
         ItemDisplay display = mock(ItemDisplay.class); when(display.getItemStack()).thenReturn(piece);
         when(catalogs.museum()).thenReturn(new MuseumSettings(List.of(ItemRef.vanilla(Material.ITEM_FRAME))));
         PlayerInteractEntityEvent unlisted = entityEvent(display, EquipmentSlot.HAND); listener.onEntity(unlisted); assertFalse(unlisted.isCancelled());
-        assertNull(viewer.nextMessage());
+        assertNull(Said.next(viewer));
     }
 
     @Test public void listedVanillaSupportThatHoldsNoItemsNeverOpensAPlaque() {
@@ -242,7 +244,7 @@ public class MuseumListenerTest {
         assertTrue(recovered.isRecovered(stripped));
         ItemFrame frame = mock(ItemFrame.class); when(frame.getType()).thenReturn(EntityType.ITEM_FRAME); when(frame.getItem()).thenReturn(stripped);
         PlayerInteractEntityEvent event = entityEvent(frame, EquipmentSlot.HAND); listener.onEntity(event); assertTrue(event.isCancelled());
-        assertEquals("That excavation record is missing.", viewer.nextMessage());
+        assertEquals("That excavation record is missing.", Said.next(viewer));
         verify(frame, never()).setItem(any());
     }
 

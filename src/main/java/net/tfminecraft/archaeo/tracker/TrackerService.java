@@ -1,5 +1,6 @@
 package net.tfminecraft.archaeo.tracker;
 
+import net.tfminecraft.archaeo.Texts;
 import net.tfminecraft.archaeo.config.TrackerSettings;
 import net.tfminecraft.archaeo.item.TrackerItem;
 import net.tfminecraft.archaeo.model.Site;
@@ -536,8 +537,7 @@ public class TrackerService {
             return;
         }
         lastDetectMessageTick.put(scanner.getUniqueId(), tick);
-        scanner.sendMessage("Archaeological signal detected.");
-        scanner.sendMessage("Prospect the area to determine the site location.");
+        Texts.info(scanner, "tracker.signal");
     }
 
     /**

@@ -1,5 +1,6 @@
 package net.tfminecraft.archaeo.excavation;
 
+import net.tfminecraft.archaeo.Texts;
 import net.tfminecraft.archaeo.config.CatalogRegistry;
 import net.tfminecraft.archaeo.config.LimitsSettings;
 import net.tfminecraft.archaeo.model.Site;
@@ -83,12 +84,12 @@ public class PrismOutlineService {
     public void show(Player player, Site site) {
         World world = player.getWorld();
         if (!world.getName().equals(site.getWorldName())) {
-            player.sendMessage("That excavation is in another world.");
+            Texts.error(player, "limits.other-world");
             return;
         }
         List<Ring> rings = rings(site);
         if (rings.isEmpty()) {
-            player.sendMessage("This site has no excavated strata to outline.");
+            Texts.error(player, "limits.nothing");
             return;
         }
         cancel(player);
@@ -104,7 +105,7 @@ public class PrismOutlineService {
                     }
                 }, Math.max(1L, limits.seconds() * 20L));
         player.playSound(player.getLocation(), Sound.BLOCK_AMETHYST_BLOCK_CHIME, SoundCategory.PLAYERS, 0.6f, 1.4f);
-        player.sendMessage("Excavation limits shown for " + limits.seconds() + " seconds.");
+        Texts.info(player, "limits.shown", "seconds", limits.seconds());
     }
 
     /**

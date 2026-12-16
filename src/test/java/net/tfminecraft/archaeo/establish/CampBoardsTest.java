@@ -1,5 +1,7 @@
 package net.tfminecraft.archaeo.establish;
 
+import net.tfminecraft.tlibs.feedback.MessageType;
+import net.tfminecraft.archaeo.Texts;
 import net.tfminecraft.archaeo.config.*;
 import net.tfminecraft.archaeo.item.RecoveredFindItem;
 import net.tfminecraft.archaeo.model.*;
@@ -74,7 +76,7 @@ public class CampBoardsTest {
     public void closedArchiveReplacesPrismActionWithLocationAndReportsUnfinishedCut() {
         find(FindState.HIDDEN, "I"); site.setName("Long name ".repeat(5)); site.setStatus(SiteStatus.CLOSED);
         CampBoard board = new CampBoard(site.getId(), false, false, catalogs); board.open(worker, site);
-        assertEquals(32, worker.getOpenInventory().getTitle().length());
+        assertEquals(32, ChatColor.stripColor(worker.getOpenInventory().getTitle()).length());
         assertEquals("Location", name(board.getInventory(), CampBoard.SLOT_LIMITS));
         assertTrue(lore(board.getInventory(), CampBoard.SLOT_INFO).contains("not finished"));
         assertFalse(lore(board.getInventory(), CampBoard.SLOT_INFO).contains("Work day:"));
@@ -115,7 +117,7 @@ public class CampBoardsTest {
         for (int slot = 0; slot < 27; slot++) {
             SiteRole role = CampWorkerBoard.roleAt(slot);
             if (role != null) {
-                choices++; assertEquals(role.displayName(), name(board.getInventory(), slot));
+                choices++; assertEquals(Texts.role(role), name(board.getInventory(), slot));
                 assertTrue(board.getInventory().getItem(slot).getItemMeta().getEnchantmentGlintOverride());
             }
         }
@@ -258,9 +260,10 @@ public class CampBoardsTest {
         filed.addInterpretation(new FindInterpretation("purpose", "vessel", director.getUniqueId(), Instant.now()));
         CampFindsBoard board = new CampFindsBoard(site.getId(), false, catalogs, recovered); board.open(worker, site);
         assertEquals("Clay vessel", name(board.getInventory(), 0));
-        List<ChatColor> expected = List.of(ChatColor.GRAY, ChatColor.AQUA, ChatColor.AQUA, ChatColor.AQUA, ChatColor.GOLD);
+        List<String> expected = List.of("status", "status-started", "status-started", "status-started", "status-done");
         for (int slot = 0; slot < expected.size(); slot++)
-            assertTrue(slot + "", board.getInventory().getItem(slot).getItemMeta().getLore().get(2).startsWith(expected.get(slot).toString()));
+            assertTrue(slot + "", board.getInventory().getItem(slot).getItemMeta().getLore().get(2).startsWith(
+                    Texts.get("finds-menu." + expected.get(slot), MessageType.INFO, "status", "").legacy()));
     }
 
     @Test

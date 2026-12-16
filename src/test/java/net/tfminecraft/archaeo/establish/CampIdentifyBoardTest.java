@@ -1,5 +1,6 @@
 package net.tfminecraft.archaeo.establish;
 
+import net.tfminecraft.archaeo.Said;
 import net.tfminecraft.archaeo.config.*;
 import net.tfminecraft.archaeo.item.RecoveredFindItem;
 import net.tfminecraft.archaeo.model.*;
@@ -21,6 +22,7 @@ import static org.junit.Assert.*;
 import static org.mockito.Mockito.*;
 
 public class CampIdentifyBoardTest {
+    @org.junit.Rule public final Said said = new Said();
     private PlayerMock player;
     private Site site;
     private BuriedFind find;
@@ -56,7 +58,7 @@ public class CampIdentifyBoardTest {
         assertTrue(board.open(player, site));
         assertSame(board.getInventory(), player.getOpenInventory().getTopInventory());
         assertEquals(InventoryType.BREWING, board.getInventory().getType());
-        assertEquals(question.question().substring(0, 32), player.getOpenInventory().getTitle());
+        assertEquals(question.question().substring(0, 32), ChatColor.stripColor(player.getOpenInventory().getTitle()));
         assertEquals(question, board.type());
         for (int i = 0; i < offers.size(); i++) {
             assertEquals(offers.get(i).id(), board.offerAt(i));
@@ -85,7 +87,7 @@ public class CampIdentifyBoardTest {
         CampIdentifyBoard archive = new CampIdentifyBoard(site.getId(), find.getId(), catalogs, recovered);
         assertFalse(archive.open(player, site));
         assertTrue(player.getOpenInventory().getTopInventory().getHolder() instanceof CampFindBoard);
-        assertTrue(ChatColor.stripColor(player.nextMessage()).contains("record on this piece is complete"));
+        assertTrue(ChatColor.stripColor(Said.next(player)).contains("record on this piece is complete"));
         var archiveInventory = player.getOpenInventory().getTopInventory();
         CampIdentifyBoard cabinet = new CampIdentifyBoard(site.getId(), find.getId(), catalogs, recovered, true);
         assertFalse(cabinet.open(player, site));

@@ -1,13 +1,13 @@
 package net.tfminecraft.archaeo.site;
 
+import net.tfminecraft.archaeo.Said;
+import net.kyori.adventure.text.event.ClickEvent;
 import net.tfminecraft.archaeo.config.AutoRuinSettings;
 import net.tfminecraft.archaeo.config.CatalogRegistry;
 import net.tfminecraft.archaeo.config.InterestSettings;
 import net.tfminecraft.archaeo.model.BuriedFind;
 import net.tfminecraft.archaeo.model.InterestLevel;
 import net.tfminecraft.archaeo.model.Site;
-import net.md_5.bungee.api.chat.BaseComponent;
-import net.md_5.bungee.api.chat.ClickEvent;
 import org.bukkit.Chunk;
 import org.bukkit.Location;
 import org.bukkit.Server;
@@ -22,7 +22,6 @@ import org.junit.Before;
 import org.junit.Rule;
 import org.junit.Test;
 import org.junit.rules.TemporaryFolder;
-import org.mockito.ArgumentCaptor;
 import org.mockito.MockedStatic;
 
 import java.nio.file.Files;
@@ -34,6 +33,7 @@ import static org.junit.Assert.*;
 import static org.mockito.Mockito.*;
 
 public class RuinAutoSpawnerTest {
+    @org.junit.Rule public final Said said = new Said();
     @Rule public TemporaryFolder temporary = new TemporaryFolder();
     private JavaPlugin plugin;
     private Server server;
@@ -223,18 +223,14 @@ public class RuinAutoSpawnerTest {
     }
 
     @Test public void staffNotificationRequiresPermissionAndIncludesTheRuinsTeleportCommand() {
-        Player staff = mock(Player.class), visitor = mock(Player.class); Player.Spigot chat = mock(Player.Spigot.class);
-        when(staff.hasPermission("archaeo.staff")).thenReturn(true); when(staff.spigot()).thenReturn(chat);
+        Player staff = mock(Player.class), visitor = mock(Player.class);
+        when(staff.hasPermission("archaeo.staff")).thenReturn(true);
         doReturn(List.of(staff, visitor)).when(server).getOnlinePlayers();
         when(catalog.interest(InterestLevel.MEDIUM)).thenReturn(new InterestSettings(
                 InterestLevel.MEDIUM, "Promising", 0, 0, 1, 1, 0, 0, 0, 0, 0));
         policy.notify = true; apply(); load(0, 0); drain.run();
-        ArgumentCaptor<BaseComponent> prefix = ArgumentCaptor.forClass(BaseComponent.class);
-        ArgumentCaptor<BaseComponent> link = ArgumentCaptor.forClass(BaseComponent.class);
-        verify(chat).sendMessage(prefix.capture(), link.capture()); verify(visitor, never()).spigot();
-        assertTrue(prefix.getValue().toPlainText().contains("Promising"));
-        assertEquals(ClickEvent.Action.RUN_COMMAND, link.getValue().getClickEvent().getAction());
-        assertEquals("/archaeo ruin tp #7", link.getValue().getClickEvent().getValue());
+        Said.nothing(visitor); Said.once(staff, "Promising");
+        assertEquals(List.of(ClickEvent.runCommand("/archaeo ruin tp #7")), Said.clicks(staff));
     }
 
     private void apply() { spawner.setSettings(policy.settings()); }

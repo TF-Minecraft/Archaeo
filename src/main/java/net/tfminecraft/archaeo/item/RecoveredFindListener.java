@@ -1,5 +1,6 @@
 package net.tfminecraft.archaeo.item;
 
+import net.tfminecraft.archaeo.Texts;
 import net.tfminecraft.archaeo.config.ArtifactTemplate;
 import net.tfminecraft.archaeo.config.CatalogRegistry;
 import net.tfminecraft.archaeo.model.BuriedFind;
@@ -70,7 +71,7 @@ public final class RecoveredFindListener implements Listener {
             return;
         }
         event.setCancelled(true);
-        event.getPlayer().sendMessage(ChatColor.RED + "Artifacts can only be placed on displays.");
+        Texts.denied(event.getPlayer(), "artifact.no-placing");
     }
 
     /**

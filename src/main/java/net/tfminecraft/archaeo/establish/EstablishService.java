@@ -1,5 +1,8 @@
 package net.tfminecraft.archaeo.establish;
 
+import net.tfminecraft.archaeo.Texts;
+import net.kyori.adventure.text.Component;
+import net.tfminecraft.tlibs.feedback.MessageType;
 import net.tfminecraft.archaeo.config.EstablishSettings;
 import net.tfminecraft.archaeo.excavation.FindDustService;
 import net.tfminecraft.archaeo.excavation.PrismWound;
@@ -10,7 +13,6 @@ import net.tfminecraft.archaeo.model.Site;
 import net.tfminecraft.archaeo.model.SiteStatus;
 import net.tfminecraft.archaeo.site.SiteRepository;
 import org.bukkit.Bukkit;
-import org.bukkit.ChatColor;
 import org.bukkit.Chunk;
 import org.bukkit.DyeColor;
 import org.bukkit.Location;
@@ -170,13 +172,13 @@ public class EstablishService {
             }
             if (atDirectorCap(player)) {
                 clearPreview(player);
-                showHud(player, false, directorCapHint());
+                showHud(player, false, directorCapKey(), "count", settings.maxExcavations());
                 continue;
             }
             Site site = nearestConfirmedHidden(player);
             if (site == null) {
                 clearPreview(player);
-                showHud(player, false, "No confirmed ruin nearby.");
+                showHud(player, false, "camp.no-ruin-nearby");
                 continue;
             }
             pulsePlacement(player, site, false);
@@ -195,12 +197,9 @@ public class EstablishService {
         lastPulse.put(player.getUniqueId(), new Pulse(site.getId(), placement, net.tfminecraft.archaeo.ownership.CharacterActors.session(player).orElseThrow()));
         applyGhosts(player, site, placement);
         if (placement.allowed()) {
-            String action = moving
-                    ? "Right-click to move. Left-click or type cancel to abort."
-                    : "Right-click to establish.";
-            showHud(player, true, action);
+            showHud(player, true, moving ? "camp.ready-move" : "camp.ready");
         } else {
-            showHud(player, false, placement.reason());
+            showHud(player, false, placement.issue().key());
         }
     }
 
@@ -222,12 +221,12 @@ public class EstablishService {
             return;
         }
         if (atDirectorCap(player)) {
-            player.sendMessage(directorCapHint());
+            Texts.error(player, directorCapKey(), "count", settings.maxExcavations());
             return;
         }
         Site site = nearestConfirmedHidden(player);
         if (site == null) {
-            player.sendMessage("Look at a chunk next to a ruin you have confirmed.");
+            Texts.denied(player, "camp.no-ruin-here");
             return;
         }
         tryPlace(player, site, false);
@@ -292,7 +291,7 @@ public class EstablishService {
             return false;
         }
         cancelRelocate(player);
-        player.sendMessage("Camp move cancelled. It stays where it is.");
+        Texts.info(player, "camp.move-cancelled");
         return true;
     }
 
@@ -308,7 +307,7 @@ public class EstablishService {
         relocating.put(player.getUniqueId(), site.getId());
         woolChoicePrimary.remove(player.getUniqueId());
         woolChoiceSecondary.remove(player.getUniqueId());
-        player.sendMessage("Moving the camp. Right-click to place the ghost. Left-click or type cancel to abort.");
+        Texts.info(player, "camp.moving");
     }
 
     /**
@@ -321,7 +320,7 @@ public class EstablishService {
         if (!site.isDirector(net.tfminecraft.archaeo.ownership.CharacterActors.id(site, player))) return;
         renameIdentity.capture(player);
         renameForSite.put(player.getUniqueId(), site.getId());
-        player.sendMessage("Type the new excavation name in chat, or type cancel.");
+        Texts.prompt(player, "camp.rename.ask");
     }
 
     /**
@@ -348,12 +347,12 @@ public class EstablishService {
             return false;
         }
         if (raw.equalsIgnoreCase("cancel")) {
-            player.sendMessage("Rename cancelled.");
+            Texts.info(player, "camp.rename.cancelled");
             return true;
         }
         Site site = sites.findById(siteId).orElse(null);
         if (site == null || !site.isCampLocked()) {
-            player.sendMessage("That excavation is no longer active.");
+            Texts.error(player, "camp.rename.gone");
             return true;
         }
         if (!site.isDirector(net.tfminecraft.archaeo.ownership.CharacterActors.id(site, player))) {
@@ -361,7 +360,7 @@ public class EstablishService {
         }
         String name = raw.replace('§', ' ').trim();
         if (name.isEmpty() || name.length() > 40) {
-            player.sendMessage("Use a name of 1–40 characters.");
+            Texts.error(player, "camp.rename.length");
             renameForSite.put(player.getUniqueId(), siteId);
             return true;
         }
@@ -378,7 +377,7 @@ public class EstablishService {
                         site.publicName());
             }
         }
-        player.sendMessage("Excavation renamed to " + site.publicName() + ".");
+        Texts.success(player, "camp.rename.done", "site", site.publicName());
         return true;
     }
 
@@ -615,7 +614,7 @@ public class EstablishService {
             placement = assess(player, site, aimBlock(player, site));
         }
         if (!placement.allowed()) {
-            player.sendMessage(placement.reason());
+            Texts.denied(player, placement.issue().key());
             return;
         }
         clearPreview(player);
@@ -680,10 +679,9 @@ public class EstablishService {
         });
         player.playSound(player.getLocation(), Sound.BLOCK_WOODEN_BUTTON_CLICK_ON, SoundCategory.PLAYERS, 0.8f, 1.1f);
         if (moving) {
-            player.sendMessage("Camp moved.");
+            Texts.success(player, "camp.moved");
         } else {
-            player.sendMessage("You established an archaeological excavation.");
-            player.sendMessage("Interact with the camp to see the site record.");
+            Texts.success(player, "camp.established");
         }
     }
 
@@ -701,15 +699,10 @@ public class EstablishService {
     }
 
     /**
-     * @return chat and HUD copy when a new camp would exceed {@code establish.max-excavations}
+     * @return chat and HUD message when a new camp would exceed {@code establish.max-excavations}
      */
-    private String directorCapHint() {
-        int cap = settings.maxExcavations();
-        if (cap == 1) {
-            return "You already direct an excavation. Close it at the camp before establishing another.";
-        }
-        return "You already direct " + cap
-                + " excavations. Close one at its camp before establishing another.";
+    private String directorCapKey() {
+        return settings.maxExcavations() == 1 ? "camp.director-cap" : "camp.director-cap-many";
     }
 
     /**
@@ -726,13 +719,9 @@ public class EstablishService {
         if (prior.disturbed() <= 0) {
             return;
         }
-        String message = prior.disturbed() == 1
-                ? "One find was already disturbed before this dig opened"
-                : prior.disturbed() + " finds were already disturbed before this dig opened";
-        if (prior.lost() > 0) {
-            message += ", " + prior.lost() + " beyond recovery";
-        }
-        player.sendMessage(message + ".");
+        Component lost = prior.lost() > 0 ? Texts.part("camp.disturbed-lost", "count", prior.lost()) : Component.empty();
+        Texts.warning(player, prior.disturbed() == 1 ? "camp.disturbed" : "camp.disturbed-many",
+                "count", prior.disturbed(), "lost", lost);
     }
 
     /**
@@ -830,11 +819,11 @@ public class EstablishService {
      * @param player kit holder (yaw)
      * @param site confirmed ruin
      * @param target looked-at or clicked ground, or {@code null}
-     * @return whether confirm is allowed, a reason, and ghost cells
+     * @return whether confirm is allowed, what is wrong, and ghost cells
      */
     private CampPlacement assess(Player player, Site site, Block target) {
         if (target == null) {
-            return new CampPlacement(false, CampPlacement.Issue.LOOK_MISS.message(), List.of(), 0, 0, 0);
+            return new CampPlacement(false, CampPlacement.Issue.LOOK_MISS, List.of(), 0, 0, 0);
         }
         CampPlacement.Issue chunkIssue = chunkIssue(site, target);
         boolean chunkOk = chunkIssue == null;
@@ -867,12 +856,12 @@ public class EstablishService {
             ghosts.add(new CampPlacement.Ghost(x, y, z, shown, fitting));
         }
         if (!chunkOk) {
-            return new CampPlacement(false, chunkIssue.message(), ghosts, originX, originY, originZ);
+            return new CampPlacement(false, chunkIssue, ghosts, originX, originY, originZ);
         }
         if (terrainIssue != null) {
-            return new CampPlacement(false, terrainIssue.message(), ghosts, originX, originY, originZ);
+            return new CampPlacement(false, terrainIssue, ghosts, originX, originY, originZ);
         }
-        return new CampPlacement(true, "Right-click to establish.", ghosts, originX, originY, originZ);
+        return new CampPlacement(true, null, ghosts, originX, originY, originZ);
     }
 
     /**
@@ -1299,9 +1288,10 @@ public class EstablishService {
      *
      * @param player viewer
      * @param allowed whether the current aim would confirm
-     * @param reason English line
+     * @param key message
+     * @param values its placeholders
      */
-    private void showHud(Player player, boolean allowed, String reason) {
+    private void showHud(Player player, boolean allowed, String key, Object... values) {
         BossBar bar = bars.computeIfAbsent(
                 player.getUniqueId(),
                 id -> plugin.getServer().createBossBar("", BarColor.WHITE, BarStyle.SOLID));
@@ -1309,7 +1299,7 @@ public class EstablishService {
         bar.setVisible(true);
         bar.setProgress(1.0);
         bar.setColor(allowed ? BarColor.GREEN : BarColor.RED);
-        bar.setTitle((allowed ? ChatColor.WHITE : ChatColor.RED) + reason);
+        bar.setTitle(Texts.get(key, allowed ? MessageType.PROGRESS : MessageType.DENIED, values).legacy());
     }
 
     /**

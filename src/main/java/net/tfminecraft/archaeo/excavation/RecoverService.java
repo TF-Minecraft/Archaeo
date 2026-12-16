@@ -1,5 +1,9 @@
 package net.tfminecraft.archaeo.excavation;
 
+import net.tfminecraft.archaeo.Texts;
+import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.TextComponent;
+import net.tfminecraft.tlibs.feedback.MessageType;
 import net.tfminecraft.archaeo.config.ArtifactTemplate;
 import net.tfminecraft.archaeo.config.CatalogRegistry;
 import net.tfminecraft.archaeo.config.RecoverySettings;
@@ -164,7 +168,7 @@ public class RecoverService {
             return;
         }
         if (find.getState() != FindState.DISCOVERED) {
-            warn(player, "The shape is not fully free.");
+            warn(player, "brush.not-free");
             playPuff(block);
             return;
         }
@@ -173,7 +177,7 @@ public class RecoverService {
         }
         BlockCell cell = new BlockCell(block.getX(), block.getY(), block.getZ());
         if (find.isCleaned(cell)) {
-            warn(player, "That cube is already clean.");
+            warn(player, "brush.already-clean");
             return;
         }
         // Recovery is on and a brush is held, so watch always leaves a channel.
@@ -356,7 +360,7 @@ public class RecoverService {
         site.staffLog(net.tfminecraft.archaeo.ownership.CharacterActors.id(site, player)).noteFindRecovered();
         ArtifactTemplate template = catalogs.artifact(find.getArtifactId());
         if (template == null) {
-            player.sendMessage("Recovered a find, but its template is missing from the catalog.");
+            Texts.error(player, "brush.template-missing");
             return;
         }
         ItemStack stack = recoveredItem.create(
@@ -367,18 +371,18 @@ public class RecoverService {
         world.playSound(dropAt, Sound.ITEM_BRUSH_BRUSHING_GENERIC, SoundCategory.BLOCKS, 1f, 1.35f);
         world.spawnParticle(Particle.CLOUD, dropAt, 12, 0.25, 0.2, 0.25, 0.02);
         Bukkit.getPluginManager().callEvent(new FindRecoveredEvent(player, stack.clone()));
-        StringBuilder quality = new StringBuilder(" · ").append(conservation).append('%');
+        TextComponent.Builder notes = Component.text();
         if (!grade.isBlank()) {
-            quality.append(" · ").append(grade.toLowerCase(Locale.ROOT));
+            notes.append(Texts.part("brush.note-grade", "grade", grade.toLowerCase(Locale.ROOT)));
         }
         if (find.isDisturbedBeforeDig()) {
-            quality.append(" · disturbed before the dig");
+            notes.append(Texts.part("brush.note-disturbed"));
         }
         if (fieldDamaged) {
-            quality.append(" · hurt while digging");
+            notes.append(Texts.part("brush.note-hurt"));
         }
-        player.sendMessage("Recovered: " + find.publicNumber(site) + " · "
-                + template.displayName() + quality);
+        Texts.get("brush.recovered", MessageType.REWARD, "number", find.publicNumber(site),
+                "find", template.displayName(), "conservation", conservation, "notes", notes.build()).send(player);
     }
 
     /**
@@ -441,7 +445,7 @@ public class RecoverService {
         if (!settings.progressBar()) {
             return null;
         }
-        BossBar bar = Bukkit.createBossBar("Brushing", BarColor.YELLOW, BarStyle.SEGMENTED_10);
+        BossBar bar = Bukkit.createBossBar(Texts.get("brush.bar", MessageType.PROGRESS).legacy(), BarColor.YELLOW, BarStyle.SEGMENTED_10);
         bar.setProgress(0);
         bar.setVisible(false);
         bar.addPlayer(player);
@@ -472,16 +476,16 @@ public class RecoverService {
 
     /**
      * @param player holder
-     * @param message English line
+     * @param key message
      */
-    private void warn(Player player, String message) {
+    private void warn(Player player, String key) {
         long now = clock.getAsLong();
         Long previous = lastWarn.get(player.getUniqueId());
         if (previous != null && now - previous < WARN_MS) {
             return;
         }
         lastWarn.put(player.getUniqueId(), now);
-        player.sendMessage(message);
+        Texts.error(player, key);
     }
 
     /**
@@ -498,8 +502,8 @@ public class RecoverService {
             return false;
         }
         warn(player, site.mayWork(net.tfminecraft.archaeo.ownership.CharacterActors.id(site, player))
-                ? "Your role does not lift pieces on this excavation."
-                : "You are not authorised to work on this excavation.");
+                ? "brush.not-your-role"
+                : "general.not-authorised");
         return true;
     }
 

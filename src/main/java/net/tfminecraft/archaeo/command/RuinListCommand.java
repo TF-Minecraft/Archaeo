@@ -1,16 +1,12 @@
 package net.tfminecraft.archaeo.command;
 
+import net.tfminecraft.archaeo.Texts;
 import net.tfminecraft.archaeo.establish.CampNames;
 import net.tfminecraft.archaeo.model.Site;
 import net.tfminecraft.archaeo.site.SiteRepository;
-import net.md_5.bungee.api.chat.ClickEvent;
-import net.md_5.bungee.api.chat.HoverEvent;
-import net.md_5.bungee.api.chat.TextComponent;
-import net.md_5.bungee.api.chat.hover.content.Text;
 import org.bukkit.Bukkit;
 import org.bukkit.OfflinePlayer;
 import org.bukkit.command.CommandSender;
-import org.bukkit.entity.Player;
 
 import java.util.Arrays;
 import java.util.Comparator;
@@ -29,14 +25,14 @@ final class RuinListCommand {
 
     boolean execute(CommandSender sender, String[] args) {
         if (args.length > 4) {
-            sender.sendMessage("Usage: /archaeo ruin list [player|all] [page]");
+            Texts.usage(sender, "staff.usage-one", "usage", "/archaeo ruin list [player|all] [page]");
             return true;
         }
         OfflinePlayer player = null;
         if (args.length >= 3 && !"all".equalsIgnoreCase(args[2])) {
             player = CampNames.known(args[2]);
             if (player == null) {
-                sender.sendMessage("Unknown player: " + args[2]);
+                Texts.error(sender, "staff.unknown-player", "player", args[2]);
                 return true;
             }
         }
@@ -52,16 +48,16 @@ final class RuinListCommand {
             page = 0;
         }
         if (page < 1 || page > pages) {
-            sender.sendMessage("Page must be between 1 and " + pages + ".");
+            Texts.error(sender, "staff.page-range", "pages", pages);
             return true;
         }
-        String who = player == null ? "All players" : player.getName();
-        sender.sendMessage("Sites: " + who + " · " + matches.size() + " total (page " + page + "/" + pages + "):");
+        String who = player == null ? Texts.word("staff.ruin.list-everyone") : player.getName();
+        Texts.list(sender, "staff.ruin.list", "who", who, "count", matches.size(), "page", page, "pages", pages);
         matches.stream().skip((long) (page - 1) * PAGE_SIZE).limit(PAGE_SIZE).forEach(site -> line(sender, site));
-        if (matches.isEmpty()) sender.sendMessage("No matching sites.");
-        sender.sendMessage("Use /archaeo find list <#serial> to inspect a site's recovered pieces.");
-        if (page < pages) sender.sendMessage("Next: /archaeo ruin list "
-                + (args.length >= 3 ? args[2] : "all") + " " + (page + 1));
+        if (matches.isEmpty()) Texts.list(sender, "staff.ruin.list-none");
+        Texts.list(sender, "staff.ruin.list-hint");
+        if (page < pages) Texts.list(sender, "staff.ruin.list-next",
+                "who", args.length >= 3 ? args[2] : "all", "page", page + 1);
         return true;
     }
 
@@ -78,18 +74,9 @@ final class RuinListCommand {
     }
 
     private static void line(CommandSender sender, Site site) {
-        String body = "  " + site.displayLabel() + " · " + site.getStatus().name().toLowerCase(Locale.ROOT)
-                + " · director: " + CampNames.of(null, site.getDirector());
-        if (sender instanceof Player player) {
-            TextComponent text = new TextComponent(body);
-            text.setClickEvent(new ClickEvent(ClickEvent.Action.SUGGEST_COMMAND,
-                    "/archaeo find list #" + site.getSerial()));
-            text.setHoverEvent(new HoverEvent(HoverEvent.Action.SHOW_TEXT,
-                    new Text("Inspect recovered pieces in " + site.displayLabel())));
-            player.spigot().sendMessage(text);
-        } else {
-            sender.sendMessage(body);
-        }
+        Texts.list(sender, "staff.ruin.list-row", "site", site.displayLabel(), "serial", site.getSerial(),
+                "status", site.getStatus().name().toLowerCase(Locale.ROOT),
+                "director", CampNames.of(null, site.getDirector()));
     }
 
     List<String> complete(String[] args) {

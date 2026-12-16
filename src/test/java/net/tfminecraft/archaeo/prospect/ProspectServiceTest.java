@@ -1,5 +1,6 @@
 package net.tfminecraft.archaeo.prospect;
 
+import net.tfminecraft.archaeo.Said;
 import net.tfminecraft.archaeo.config.*;
 import net.tfminecraft.archaeo.item.ItemRef;
 import net.tfminecraft.archaeo.item.ProspectItem;
@@ -18,7 +19,6 @@ import org.mockbukkit.mockbukkit.ServerMock;
 import org.mockbukkit.mockbukkit.entity.PlayerMock;
 import org.mockbukkit.mockbukkit.world.WorldMock;
 
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -27,6 +27,7 @@ import static org.junit.Assert.*;
 import static org.mockito.Mockito.*;
 
 public class ProspectServiceTest {
+    @org.junit.Rule public final Said said = new Said();
     private ServerMock server;
     private WorldMock world;
     private PlayerMock player;
@@ -76,9 +77,9 @@ public class ProspectServiceTest {
     public void repeatedOrTooCloseSamplesDoNotConsumeTheKitOrPersistNewProgress() {
         sample(1, 1); messages();
         service.begin(player, ground(1, 1));
-        assertContains(messages(), "already sampled");
+        assertContains(messages(), "Already sampled");
         service.begin(player, ground(2, 1));
-        assertContains(messages(), "farther apart");
+        assertContains(messages(), "farther apart (3 blocks)");
         assertEquals(1, site.prospectSamples(player.getUniqueId()).size());
         verify(sites).save(site);
         assertEquals(1, ((Damageable) player.getInventory().getItemInMainHand().getItemMeta()).getDamage());
@@ -112,7 +113,7 @@ public class ProspectServiceTest {
         assertTrue(service.isSampleGround(ground(1, 1)));
         service.refuseWrongGround(null);
         service.begin(player, null);
-        assertContains(messages(), "not soil");
+        assertContains(messages(), "Not soil");
         service.begin(player, null);
         assertTrue(messages().isEmpty());
         service.stop();
@@ -188,9 +189,9 @@ public class ProspectServiceTest {
     public void quittingWithoutASampleIsHarmlessAndTheRefusalCooldownExpires() {
         java.util.concurrent.atomic.AtomicLong now = new java.util.concurrent.atomic.AtomicLong(1_000_000); service.clock = now::get;
         service.cancel(player);
-        assertEquals(List.of(""), messages()); // Only the cleared action bar.
+        assertEquals(List.of(), messages());
         verify(sites, never()).save(any());
-        String refusal = "That is not soil. Sample dirt, sand, gravel, or clay.";
+        String refusal = "Not soil | Sample dirt, sand, gravel or clay";
         service.begin(player, null); assertEquals(List.of(refusal), messages());
         now.addAndGet(799); service.begin(player, null); assertEquals(List.of(), messages()); // Still inside the 800 ms window.
         now.addAndGet(1);
@@ -200,9 +201,7 @@ public class ProspectServiceTest {
     private Block ground(int x, int z) { Block block = world.getBlockAt(x, 4, z); block.setType(Material.DIRT); return block; }
     private void sample(int x, int z) { service.begin(player, ground(x, z)); server.getScheduler().performTicks(3); }
     private List<String> messages() {
-        List<String> out = new ArrayList<>(); String message;
-        while ((message = player.nextMessage()) != null) out.add(message);
-        return out;
+        return Said.lines(player);
     }
     private static void assertContains(List<String> messages, String expected) {
         assertTrue(messages.toString(), messages.stream().anyMatch(s -> s.contains(expected)));

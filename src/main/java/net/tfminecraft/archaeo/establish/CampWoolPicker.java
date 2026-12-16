@@ -1,17 +1,14 @@
 package net.tfminecraft.archaeo.establish;
 
+import net.tfminecraft.archaeo.Texts;
 import net.tfminecraft.archaeo.model.Site;
 import org.bukkit.Bukkit;
-import org.bukkit.ChatColor;
 import org.bukkit.DyeColor;
 import org.bukkit.Material;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.Inventory;
 import org.bukkit.inventory.InventoryHolder;
-import org.bukkit.inventory.ItemStack;
-import org.bukkit.inventory.meta.ItemMeta;
 
-import java.util.List;
 import java.util.UUID;
 
 /**
@@ -63,26 +60,17 @@ public final class CampWoolPicker implements InventoryHolder {
         DyeColor fallback = role == CampWoolRole.PRIMARY ? DyeColor.WHITE : DyeColor.RED;
         String stored = role == CampWoolRole.PRIMARY ? site.getCampWoolPrimary() : site.getCampWoolSecondary();
         DyeColor current = CampWools.parse(stored, fallback);
-        String title = role == CampWoolRole.PRIMARY ? "Primary color" : "Secondary color";
-        inventory = Bukkit.createInventory(this, 27, title);
+        inventory = Bukkit.createInventory(this, 27, Texts.menuTitle(
+                role == CampWoolRole.PRIMARY ? "colour-menu.primary" : "colour-menu.secondary"));
         DyeColor[] palette = CampWools.palette();
         for (int i = 0; i < palette.length; i++) {
             DyeColor color = palette[i];
-            String name = ChatColor.WHITE + CampWools.label(color);
-            if (color == current) {
-                name = ChatColor.GOLD + CampWools.label(color);
-            }
-            inventory.setItem(i, named(
+            inventory.setItem(i, Texts.icon(
                     CampWools.woolOf(color.name(), fallback),
-                    name,
-                    color == current
-                            ? ChatColor.DARK_GRAY + "Current colour."
-                            : ChatColor.GRAY + "Click to apply."));
+                    Texts.lines(color == current ? "colour-menu.current" : "colour-menu.option",
+                            "colour", CampWools.label(color))));
         }
-        inventory.setItem(SLOT_BACK, named(
-                Material.BARRIER,
-                ChatColor.WHITE + "Back",
-                ChatColor.GRAY + "Return to the excavation board."));
+        inventory.setItem(SLOT_BACK, Texts.button(Material.BARRIER, "back", "board.back"));
         net.tfminecraft.archaeo.ownership.CharacterActors.open(player, inventory);
     }
 
@@ -96,20 +84,5 @@ public final class CampWoolPicker implements InventoryHolder {
             return null;
         }
         return palette[slot];
-    }
-
-    /**
-     * @param material icon
-     * @param name display name
-     * @param lore extra lines
-     * @return stack
-     */
-    private static ItemStack named(Material material, String name, String... lore) {
-        ItemStack stack = new ItemStack(material);
-        ItemMeta meta = stack.getItemMeta();
-        meta.setDisplayName(name);
-        meta.setLore(List.of(lore));
-        stack.setItemMeta(meta);
-        return stack;
     }
 }
