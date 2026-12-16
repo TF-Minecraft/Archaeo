@@ -520,6 +520,7 @@ staff:
   usage-find-info: "Usage: <accent>/archaeo find info [<#serial> <number|uuid>]</accent> (no arguments: main hand)"
   refused: { sound: none, text: "{reason}" }
   reloaded: "Reloaded messages, config, catalogs, and sites from disk."
+  reload-texts: { sound: none, text: "Some texts in messages.yml could not be used. The console says which." }
   reload-held: { sound: none, text: "Config and catalogs reloaded; site reload refused while unsaved progress or the ownership inventory needs recovery." }
   reload-failed: { sound: none, text: "Reload failed: {reason}" }
   auto-status: "{status}"
@@ -594,7 +595,7 @@ staff:
     teleported: "Teleported to <accent>{site}</accent> · chunk <val>{x},{z}</val> ({world})."
     list: "<header>Sites: {who}</header> · <val>{count}</val> total (page <val>{page}/{pages}</val>):"
     list-everyone: "All players"
-    list-row: "<click:suggest_command:'/archaeo find list #{serial}'><hover:show_text:'<hint>Inspect recovered pieces in {site}'><bullet><accent>{site}</accent> · {status} · director: <val>{director}</val></hover></click>"
+    list-row: "<click:suggest_command:'/archaeo find list #{serial}'><hover:show_text:'<hint>Inspect its recovered pieces'><bullet><accent>{site}</accent> · {status} · director: <val>{director}</val></hover></click>"
     list-none: "No matching sites."
     list-hint: "Use <accent>/archaeo find list <#serial></accent> to inspect a site's recovered pieces."
     list-next: "Next: <accent>/archaeo ruin list {who} {page}"

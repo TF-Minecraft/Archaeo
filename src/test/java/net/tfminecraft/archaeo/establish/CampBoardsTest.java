@@ -261,9 +261,17 @@ public class CampBoardsTest {
         CampFindsBoard board = new CampFindsBoard(site.getId(), false, catalogs, recovered); board.open(worker, site);
         assertEquals("Clay vessel", name(board.getInventory(), 0));
         List<String> expected = List.of("status", "status-started", "status-started", "status-started", "status-done");
-        for (int slot = 0; slot < expected.size(); slot++)
-            assertTrue(slot + "", board.getInventory().getItem(slot).getItemMeta().getLore().get(2).startsWith(
-                    Texts.get("finds-menu." + expected.get(slot), MessageType.INFO, "status", "").legacy()));
+        for (int slot = 0; slot < expected.size(); slot++) {
+            String line = board.getInventory().getItem(slot).getItemMeta().getLore().get(2);
+            assertEquals(slot + "", colour(Texts.get("finds-menu." + expected.get(slot), MessageType.INFO, "status", "X").legacy()), colour(line));
+        }
+        assertNotEquals(colour(Texts.get("finds-menu.status-started", MessageType.INFO, "status", "X").legacy()),
+                colour(Texts.get("finds-menu.status-done", MessageType.INFO, "status", "X").legacy()));
+    }
+
+    /** The colour codes a line starts with. */
+    private static String colour(String line) {
+        return line.substring(0, line.indexOf(org.bukkit.ChatColor.stripColor(line)));
     }
 
     @Test

@@ -247,10 +247,22 @@ public class ArchaeoCommandTest {
         assertEquals(net.tfminecraft.archaeo.model.InterestLevel.HIGH, site.getInterest());
     }
 
+    @Test public void reloadSaysWhenTheTextsFileIsBroken() throws Exception {
+        var file = plugin.getDataFolder().toPath().resolve("messages.yml");
+        String shipped = java.nio.file.Files.readString(file);
+        try {
+            java.nio.file.Files.writeString(file, "dig: [broken\n");
+            assertContains(run("reload"), "Some texts in messages.yml could not be used");
+        } finally {
+            java.nio.file.Files.writeString(file, shipped);
+        }
+        assertFalse(run("reload").stream().anyMatch(line -> line.contains("could not be used")));
+    }
+
     @Test public void reloadReportsRefusalInsteadOfClaimingSitesWereReloaded()throws Exception{
         Site site=dossier(1,"Unsaved");var file=plugin.getDataFolder().toPath().resolve("sites/"+site.getId()+".yml");java.nio.file.Files.writeString(file,java.nio.file.Files.readString(file)+"external: retained\n");site.setRecoveredCount(17);plugin.sites().touch(site);
         var blocked=plugin.getDataFolder().toPath().resolve("ownership/conflicts");java.nio.file.Files.createDirectories(blocked.getParent());java.nio.file.Files.writeString(blocked,"not a directory");
-        var messages=run("reload");assertContains(messages,"site reload refused");assertFalse(messages.stream().anyMatch(line->line.contains("Reloaded messages config, catalogs, and sites from disk")));assertSame(site,plugin.sites().findById(site.getId()).orElseThrow());assertEquals(17,site.getRecoveredCount());java.nio.file.Files.delete(blocked);plugin.sites().flushDirty();
+        var messages=run("reload");assertContains(messages,"site reload refused");assertFalse(messages.stream().anyMatch(line->line.contains("Reloaded messages, config, catalogs, and sites from disk")));assertSame(site,plugin.sites().findById(site.getId()).orElseThrow());assertEquals(17,site.getRecoveredCount());java.nio.file.Files.delete(blocked);plugin.sites().flushDirty();
     }
 
     @Test

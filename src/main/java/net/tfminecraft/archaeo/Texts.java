@@ -47,6 +47,11 @@ public final class Texts {
         messages.reload();
     }
 
+    /** Whether the server's file is broken or holds texts that cannot be used; the log lists them. */
+    public static boolean hasProblems() {
+        return !messages.problems().isEmpty();
+    }
+
     public static Message get(String key, MessageType type, Object... values) {
         return messages.get(key, type, args(values));
     }

@@ -251,6 +251,9 @@ public class ArchaeoCommand implements CommandExecutor, TabCompleter {
                     catalogs.sketch().pencilUses());
             plugin.sketch().setSettings(catalogs.sketch());
             autoRuins.setSettings(catalogs.autoRuins());
+            if (Texts.hasProblems()) {
+                Texts.error(sender, "staff.reload-texts");
+            }
             if(!sites.loadAll()){
                 Texts.error(sender, "staff.reload-held");
                 return true;

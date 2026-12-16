@@ -132,6 +132,7 @@ public class SketchService {
     public void setSettings(SketchSettings settings) {
         this.settings = settings;
         this.lab.setSettings(settings);
+        barContents.clear(); // a reload may have changed the wording
     }
 
     /**
